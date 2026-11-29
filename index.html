@@ -4,38 +4,39 @@
 <!-- redeploy nudge v3 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<link rel="manifest" href="/manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json?v=vector-1">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=vector-1">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=vector-1">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=vector-1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Homework">
-<meta name="theme-color" content="#16a34a">
-<title>📚 Homework Tracker</title>
+<meta name="theme-color" content="#092526">
+<title>Homework Tracker</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <!-- Supabase JS -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root {
-  --bg:        #f0faf4;
-  --surface:   #ffffff;
-  --surface2:  #f0faf4;
-  --border:    #c6e8d4;
-  --text:      #0d2e1a;
-  --muted:     #6b9e80;
-  --high:      #e05252;
-  --med:       #f5a623;
-  --low:       #22c55e;
-  --blue:      #3b82f6;
-  --navy:      #166534;
-  --primary:   #16a34a;
-  --primary-dk:#15803d;
-  --primary-lt:#dcfce7;
-  --accent:    #4ade80;
+  --bg:        #0a1719;
+  --surface:   #14282b;
+  --surface2:  #1b3234;
+  --border:    #315051;
+  --text:      #ecfff9;
+  --muted:     #93ada9;
+  --high:      #ff7079;
+  --med:       #f0b429;
+  --low:       #52d5be;
+  --blue:      #5acbd7;
+  --navy:      #092526;
+  --primary:   #257a71;
+  --primary-dk:#1c615d;
+  --primary-lt:#183e3d;
+  --accent:    #92ffdb;
   --r:         16px;
   --r-sm:      10px;
-  --shadow:    0 2px 12px rgba(22,101,52,0.08);
-  --shadow-md: 0 6px 24px rgba(22,101,52,0.14);
+  --shadow:    0 2px 12px rgba(0,0,0,0.22);
+  --shadow-md: 0 6px 24px rgba(0,0,0,0.32);
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
@@ -50,6 +51,8 @@ input,textarea,select{font-family:inherit}
 .header{background:var(--navy);color:white;padding:12px 16px 10px;flex-shrink:0}
 .header-top{display:flex;align-items:center;justify-content:space-between}
 .header h1{font-family:'Caveat',cursive;font-size:1.55rem;font-weight:700}
+.header #app-title{display:flex;align-items:center;gap:8px}
+.header #app-title::before{content:"";width:25px;height:25px;flex:0 0 25px;border-radius:7px;background:#0a1719 url('/icon-192.png?v=vector-1') center/cover no-repeat;box-shadow:0 0 12px rgba(146,255,219,.16)}
 .header-avatar{width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center;font-size:10px;color:#7ae6b0;font-weight:500;flex-shrink:0}
 .header-date{font-size:0.72rem;opacity:0.6;font-weight:500;margin-top:1px}
 .hdr-btns{display:flex;gap:6px}
@@ -323,11 +326,11 @@ input,textarea,select{font-family:inherit}
 
 /* ── FAB ─────────────────────────────── */
 .fab{
-  position:fixed;bottom:72px;right:max(12px,calc(50% - 380px));
+  position:fixed;bottom:72px;right:max(12px,calc(50% - 228px));
   width:56px;height:56px;border-radius:50%;
   background:linear-gradient(135deg,var(--primary),var(--accent));
   color:white;font-size:1.6rem;font-weight:300;
-  box-shadow:0 4px 20px rgba(22,163,74,0.45);
+  box-shadow:0 4px 22px rgba(82,213,190,0.25);
   display:flex;align-items:center;justify-content:center;
   z-index:50;transition:transform 0.2s,box-shadow 0.2s;
   border:none;cursor:pointer;
@@ -488,10 +491,10 @@ input,textarea,select{font-family:inherit}
 
 /* ── HOME SCREEN PROMPT ──────────────── */
 .install-banner{
-  background:var(--primary-lt);border:1.5px solid var(--border);
+  background:var(--surface2);border:1px solid var(--border);
   border-radius:14px;padding:12px 14px;margin-bottom:12px;
   display:flex;align-items:center;gap:10px;
-  font-size:0.78rem;font-weight:700;color:var(--primary-dk);
+  font-size:0.78rem;font-weight:700;color:var(--text);
 }
 .install-banner .install-icon{font-size:1.4rem;flex-shrink:0}
 .install-banner .install-close{
@@ -1465,7 +1468,7 @@ function updateAppTitle() {
   if (!el) return;
   const kid = KIDS[currentKid];
   const name = kid ? kid.name : '';
-  el.textContent = `📚 ${name}'s Homework`;
+  el.textContent = `${name}'s Homework`;
   // Option A: update avatar initial
   const av = document.getElementById('hdr-avatar');
   if (av) av.textContent = name ? name[0].toUpperCase() : 'R';
