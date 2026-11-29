@@ -4,10 +4,11 @@
 <!-- redeploy nudge v3 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<link rel="manifest" href="/manifest.json?v=vector-1">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=vector-1">
-<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=vector-1">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=vector-1">
+<link rel="manifest" href="/manifest.json?v=modern-2">
+<link rel="icon" type="image/svg+xml" href="/app-mark.svg?v=modern-2">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=modern-2">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=modern-2">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=modern-2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Homework">
@@ -52,7 +53,7 @@ input,textarea,select{font-family:inherit}
 .header-top{display:flex;align-items:center;justify-content:space-between}
 .header h1{font-family:'Caveat',cursive;font-size:1.55rem;font-weight:700}
 .header #app-title{display:flex;align-items:center;gap:8px}
-.header #app-title::before{content:"";width:25px;height:25px;flex:0 0 25px;border-radius:7px;background:#0a1719 url('/icon-192.png?v=vector-1') center/cover no-repeat;box-shadow:0 0 12px rgba(146,255,219,.16)}
+.header #app-title::before{content:"";width:25px;height:25px;flex:0 0 25px;border-radius:7px;background:#0a1719 url('/icon-192.png?v=modern-2') center/cover no-repeat;box-shadow:0 0 12px rgba(146,255,219,.2)}
 .header-avatar{width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center;font-size:10px;color:#7ae6b0;font-weight:500;flex-shrink:0}
 .header-date{font-size:0.72rem;opacity:0.6;font-weight:500;margin-top:1px}
 .hdr-btns{display:flex;gap:6px}
@@ -313,10 +314,28 @@ input,textarea,select{font-family:inherit}
 .spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0}
 .spinner.dark{border-color:rgba(26,26,46,0.2);border-top-color:var(--navy)}
 
-/* Loading screen */
-.loading-screen{position:fixed;inset:0;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;gap:16px;color:white}
-.loading-screen h2{font-family:'Caveat',cursive;font-size:1.8rem;font-weight:700}
-.loading-screen p{font-size:0.8rem;opacity:0.6}
+/* Loading screen — refreshed planner identity */
+.type-btn:disabled,.fab-type-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
+.loading-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;isolation:isolate;z-index:200;padding:24px;color:#f5fffc;background:radial-gradient(ellipse at 50% 37%,rgba(34,197,156,.17),transparent 34%),linear-gradient(145deg,#0d353b 0%,#081c22 58%,#07171d 100%)}
+.loading-glow{position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
+.loading-glow-a{width:min(82vw,460px);height:min(82vw,460px);top:-31%;right:-22%;background:radial-gradient(circle,rgba(35,205,169,.19),rgba(35,205,169,0) 69%)}
+.loading-glow-b{width:min(78vw,400px);height:min(78vw,400px);bottom:-36%;left:-25%;background:radial-gradient(circle,rgba(82,153,224,.16),rgba(82,153,224,0) 70%)}
+.loading-content{width:min(100%,360px);display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;z-index:1}
+.loading-mark-wrap{width:112px;height:112px;display:grid;place-items:center;border-radius:32px;border:1px solid rgba(213,255,244,.18);background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.035));box-shadow:0 24px 65px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.12);animation:loading-float 4.8s ease-in-out infinite}
+.loading-mark{width:92px;height:92px;display:block;border-radius:22px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.24))}
+.loading-kicker{margin:28px 0 8px;color:#9fe9d6;font-size:.62rem;font-weight:800;letter-spacing:.28em;text-transform:uppercase}
+.loading-screen h2{margin:0;color:#f5fffc;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:clamp(1.9rem,8vw,2.45rem);font-weight:760;letter-spacing:-.055em;line-height:1.08}
+.loading-screen .loading-tagline{margin:12px 0 0;color:rgba(228,247,241,.72);font-size:.9rem;font-weight:500;letter-spacing:.01em}
+.loading-progress{width:156px;height:3px;margin-top:34px;overflow:hidden;border-radius:99px;background:rgba(226,255,247,.13)}
+.loading-progress span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#64e8c2,#d3fff0);box-shadow:0 0 14px rgba(100,232,194,.55);animation:loading-sweep 1.7s cubic-bezier(.65,0,.35,1) infinite alternate}
+.loading-screen .loading-status{margin:12px 0 0;color:rgba(228,247,241,.59);font-size:.75rem;letter-spacing:.01em}
+.loading-footnote{display:flex;align-items:center;gap:8px;margin-top:58px;color:rgba(199,231,222,.47);font-size:.55rem;font-weight:750;letter-spacing:.23em}
+.loading-dot{width:6px;height:6px;border-radius:50%;background:#5ce0bd;box-shadow:0 0 12px rgba(92,224,189,.8)}
+@keyframes loading-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes loading-sweep{0%{transform:translateX(0)}100%{transform:translateX(220%)}}
+@media (max-height:620px){.loading-mark-wrap{width:88px;height:88px;border-radius:27px}.loading-mark{width:62px;height:62px}.loading-kicker{margin-top:18px}.loading-progress{margin-top:22px}.loading-footnote{margin-top:28px}}
+@media (prefers-reduced-motion:reduce){.loading-mark-wrap,.loading-progress span{animation:none}}
+
 
 /* Tab panels */
 .tab-panel{display:none}
@@ -792,7 +811,7 @@ html[data-theme="dark"] .task-card.p-high.overdue{background:#1c1212}
 html[data-theme="dark"] .search-input{background:#18181b;border-color:#27272a;box-shadow:none}
 html[data-theme="dark"] .bottom-nav{background:rgba(24,24,27,.96);border-top-color:#27272a}
 html[data-theme="dark"] .fab{background:var(--primary);box-shadow:0 0 20px rgba(74,222,128,.25)}
-html[data-theme="dark"] .loading-screen{background:#09090b}
+html[data-theme="dark"] .loading-screen{background:radial-gradient(ellipse at 50% 37%,rgba(34,197,156,.14),transparent 34%),linear-gradient(145deg,#0b292f 0%,#07171d 62%,#050f14 100%)}
 
 /* UX-THEME:hero */
 html[data-theme="hero"] .header{
@@ -989,11 +1008,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 <body>
 
 <!-- Loading screen -->
-<div class="loading-screen" id="loading-screen">
-  <div style="font-size:2.5rem">📚</div>
-  <h2>Homework Tracker</h2>
-  <div class="spinner"></div>
-  <p>กำลังโหลดข้อมูล...</p>
+<div class="loading-screen" id="loading-screen" role="status" aria-live="polite" aria-label="Homework Tracker">
+  <div class="loading-glow loading-glow-a" aria-hidden="true"></div>
+  <div class="loading-glow loading-glow-b" aria-hidden="true"></div>
+  <div class="loading-content">
+    <div class="loading-mark-wrap"><img class="loading-mark" src="/icon-192.png?v=modern-2" alt=""></div>
+    <div class="loading-kicker">PLAN · FOCUS · FINISH</div>
+    <h2>Homework Tracker</h2>
+    <p class="loading-tagline">วางแผนงานเรียนให้ง่ายขึ้น</p>
+    <div class="loading-progress" aria-hidden="true"><span></span></div>
+    <p class="loading-status">กำลังเตรียมข้อมูลของคุณ...</p>
+    <div class="loading-footnote"><span class="loading-dot" aria-hidden="true"></span>MADE FOR EVERYDAY</div>
+  </div>
 </div>
 
 <div id="app" style="display:none">
@@ -1002,7 +1028,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <div class="header" onclick="document.querySelector('.content').scrollTop=0" style="cursor:pointer">
     <div class="header-top">
       <div>
-        <h1 id="app-title">📚 Homework</h1>
+        <h1 id="app-title">Homework</h1>
         <div class="header-date" id="hdr-date"></div>
       </div>
       <div class="header-avatar" id="hdr-avatar" hidden style="display:none !important" onclick="event.stopPropagation()">R</div>
@@ -1111,13 +1137,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <div class="manual-form">
         <div class="form-row">
           <label class="form-label">ชื่องาน</label>
-          <input class="form-input" id="f-title" placeholder="เช่น ทำแบบฝึกหัดคณิตฯ หน้า 20-21">
+          <input class="form-input" id="f-title" placeholder="เช่น ทำแบบฝึกหัดคณิตฯ หน้า 20-21" oninput="syncManualTypeFromTitle(this.value)">
         </div>
         <div class="form-row">
           <label class="form-label">ประเภท</label>
           <div class="type-toggle three">
             <button class="type-btn active" id="type-hw" onclick="setType('homework')">📋 <span id="type-hw-lbl">Task</span></button>
-            <button class="type-btn" id="type-exam" onclick="setType('exam')">📅 <span id="type-exam-lbl">Exam</span></button>
+            <button class="type-btn" id="type-exam" onclick="setType('exam')" disabled title="Use the exact word examination to route this as an exam">📅 <span id="type-exam-lbl">Exam · examination</span></button>
           </div>
         </div>
         <div class="form-row mt-2">
@@ -1352,13 +1378,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     <button class="edit-sheet-close" onclick="closeEditSheetDirect()">✕</button>
     <div class="edit-sheet-title" id="edit-sheet-title">✏️ แก้ไขงาน</div>
     <div id="edit-created-stamp" style="font-size:0.6rem;color:var(--muted);opacity:0.7;margin-bottom:10px;font-weight:600"></div>
-    <input class="form-input" id="edit-title" style="margin-bottom:10px" placeholder="ชื่องาน">
+    <input class="form-input" id="edit-title" style="margin-bottom:10px" placeholder="ชื่องาน" oninput="syncEditTypeFromTitle(this.value)">
     <div class="form-label" id="edit-due-label" style="margin-bottom:6px">วันส่ง</div>
     <input class="form-input" id="edit-due" type="date" style="margin-bottom:10px">
     <div class="form-label" id="edit-type-label" style="margin-bottom:6px">ประเภท</div>
     <div class="type-toggle three" style="margin-bottom:14px">
       <button class="type-btn active" id="edit-type-hw"   onclick="setEditType('homework')">📋 <span id="edit-hw-lbl">Task</span></button>
-      <button class="type-btn"        id="edit-type-exam" onclick="setEditType('exam')">📅 <span id="edit-exam-lbl">Exam</span></button>
+      <button class="type-btn"        id="edit-type-exam" onclick="setEditType('exam')" disabled title="Use the exact word examination to route this as an exam">📅 <span id="edit-exam-lbl">Exam · examination</span></button>
     </div>
     <button class="edit-save-btn" onclick="saveEdit()" id="edit-save-btn">💾 บันทึก</button>
     <button class="edit-attach-btn" id="edit-attach-btn" onclick="cardAttachPhoto(editingTaskId)">📎 <span id="edit-attach-lbl">Attach photo</span></button>
@@ -1386,7 +1412,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       </button>
     </div>
     <div class="fab-quick-form" id="fab-quick-form" style="display:none">
-      <input class="fab-quick-input" id="fab-title-inp" placeholder="ชื่องาน..." />
+      <input class="fab-quick-input" id="fab-title-inp" placeholder="ชื่องาน..." oninput="syncFabTypeFromTitle(this.value)" />
       <div class="quick-date-row" id="quick-date-row">
         <button class="qdate active" id="qd-none"     onclick="setQDate('none',this)"><span id="qd-none-lbl">ไม่มีวันส่ง</span></button>
         <button class="qdate"        id="qd-today"    onclick="setQDate('today',this)"><span id="qd-today-lbl">วันนี้</span></button>
@@ -1397,7 +1423,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <div class="fab-row">
         <div class="fab-type-toggle three">
           <button class="fab-type-btn active" id="fab-type-hw" onclick="setFabType('homework')">📋</button>
-          <button class="fab-type-btn" id="fab-type-exam" onclick="setFabType('exam')">📅</button>
+          <button class="fab-type-btn" id="fab-type-exam" onclick="setFabType('exam')" disabled title="Use the exact word examination to route this as an exam">📅</button>
         </div>
         <button class="fab-add-btn" onclick="fabAddTask()">+ เพิ่ม</button>
       </div>
@@ -2052,7 +2078,7 @@ function processRecurringTasks() {
   const todayStr = d0.getFullYear()+'-'+pad(d0.getMonth()+1)+'-'+pad(d0.getDate());
   const changed = [];
   STATE.tasks.forEach(t => {
-    if (t.type === 'exam') return;
+    if (effType(t) !== 'homework') return;
     const txt = (t.original_text||'') + ' ' + (t.parsed_title||'');
     const detectedDow = detectWeeklyDow(txt);
     const wasRecurring = !!t.recurring_weekly;
@@ -2148,7 +2174,7 @@ const diffD   = d  => Math.round((d - today()) / 86400000);
 // and must surface as urgent here too (not just show in the exams tab).
 function isUrgentTask(t) {
   if (!t || t.is_done) return false;
-  const ty = t.type;
+  const ty = effType(t);
   if (ty !== 'homework' && ty !== 'exam' && ty !== 'event') return false;
   if (t.priority === 'high') return true;
   const d = parseD(t.due_date);
@@ -2293,10 +2319,17 @@ function isCudssHomework(task) {
   return /https?:\/\/(?:www\.)?cud\.onsmart\.school(?:[/?#:]|$)/i.test(source);
 }
 
-/* AUTO-RULES: exam keyword + weekly-recurring detection from task text */
+/* Exam routing is opt-in by the exact standalone English word "examination". */
 function looksLikeExam(s){
-  const x = String(s||'');
-  return (/สอบ/.test(x) && !/ตรวจสอบ/.test(x)) || /\bexams?\b/i.test(x);
+  return /\bexamination\b/i.test(String(s || ''));
+}
+
+function routeTaskType(text) {
+  return looksLikeExam(text) ? 'exam' : 'homework';
+}
+
+function isNonTaskRecordType(type) {
+  return type === 'note' || type === 'event' || type === 'info';
 }
 
 function normalizeParsedTag(tag) {
@@ -2308,21 +2341,44 @@ function normalizeParsedTag(tag) {
   return 'homework';
 }
 
+function routeParsedTaskTag(item) {
+  const text = [item && item.original_text, item && item.parsed_title].filter(Boolean).join(' ');
+  return looksLikeExam(text) ? 'exam' : 'homework';
+}
+
 function splitParsedItemsForSave(items) {
   const taskItems = [];
   const examItems = [];
   items.forEach(item => {
     if (item.record_type === 'event' || item.record_type === 'info') return;
-    item.parsed_tag = normalizeParsedTag(item.parsed_tag || item.tag || item.type);
-    if (item.parsed_tag === 'exam' || item.parsed_tag === 'quiz') examItems.push(item);
+    item.parsed_tag = routeParsedTaskTag(item);
+    if (item.parsed_tag === 'exam') examItems.push(item);
     else taskItems.push(item);
   });
   return { taskItems, examItems };
 }
 
 function setParsedTag(index, tag) {
-  if (!parsedResults[index]) return;
-  parsedResults[index].parsed_tag = normalizeParsedTag(tag);
+  const item = parsedResults[index];
+  if (!item) return;
+  item.parsed_tag = routeParsedTaskTag(item);
+  const select = document.getElementById(`pi-tag-${index}`);
+  if (select) select.value = item.parsed_tag;
+}
+
+function setParsedTitle(index, title) {
+  const item = parsedResults[index];
+  if (!item) return;
+  item.parsed_title = title;
+  item.parsed_tag = routeParsedTaskTag(item);
+  const select = document.getElementById(`pi-tag-${index}`);
+  if (select) {
+    const hasMarker = item.parsed_tag === 'exam';
+    Array.from(select.options).forEach(option => {
+      option.disabled = hasMarker ? option.value !== 'exam' : option.value === 'exam';
+    });
+    select.value = item.parsed_tag;
+  }
 }
 const _DOW_TH = {'อาทิตย์':0,'จันทร์':1,'อังคาร':2,'พุธ':3,'พฤหัสบดี':4,'พฤหัส':4,'ศุกร์':5,'เสาร์':6};
 const _DOW_EN = {sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
@@ -2345,7 +2401,11 @@ function nextDowDate(dow){
   const p = n => String(n).padStart(2,'0');
   return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
 }
-function effType(t){ return (t && t.type!=='exam' && t.type!=='note' && looksLikeExam((t.original_text||'')+' '+(t.parsed_title||''))) ? 'exam' : (t?t.type:undefined); }
+function effType(t){
+  if (!t) return undefined;
+  if (isNonTaskRecordType(t.type)) return t.type;
+  return routeTaskType((t.original_text||'')+' '+(t.parsed_title||''));
+}
 function isRecurring(t){ return !!(t && (t.recurring_weekly || looksWeekly((t.original_text||'')+' '+(t.parsed_title||'')))); }
 
 async function uploadTaskPhoto(b64) {
@@ -2560,7 +2620,7 @@ function renderNodate() {
   const el = document.getElementById('nodate-list');
   if (!el) return;
   const L = t();
-  let tasks = STATE.tasks.filter(t => t.type !== 'exam' && !t.due_date);
+  let tasks = STATE.tasks.filter(t => effType(t) !== 'exam' && !t.due_date);
   tasks.sort((a,b) => (b.created_at||'').localeCompare(a.created_at||''));
   const pending = tasks.filter(t => !t.is_done);
   const done = tasks.filter(t => t.is_done);
@@ -2580,7 +2640,7 @@ function renderNodate() {
 function renderTodo() {
   const el = document.getElementById('todo-list');
   const q = searchQuery.todo || '';
-  let tasks = STATE.tasks.filter(t => t.type==='todo');
+  let tasks = STATE.tasks.filter(t => effType(t)==='todo');
   if (todoFilter==='pending') tasks = tasks.filter(t=>!t.is_done);
   if (todoFilter==='done')    tasks = tasks.filter(t=>t.is_done);
   if (q.trim()) {
@@ -2606,15 +2666,25 @@ function renderTodo() {
 /* ═══════════════════════════════════════
    RENDER EXAMS
 ═══════════════════════════════════════ */
+function isExamWithinHistoryWindow(examDate, todayIso) {
+  if (!examDate) return true;
+  const now = new Date();
+  const referenceIso = todayIso || `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const atLocalNoon = value => new Date(`${String(value).slice(0,10)}T12:00:00`);
+  const ageInDays = Math.round((atLocalNoon(examDate) - atLocalNoon(referenceIso)) / 86400000);
+  return Number.isFinite(ageInDays) && ageInDays >= -7;
+}
+
 function renderExams() {
   const el = document.getElementById('exam-list');
-  if (!STATE.exams.length) {
+  const visibleExams = STATE.exams.filter(ex => isExamWithinHistoryWindow(ex.exam_date));
+  if (!visibleExams.length) {
     const L = t();
     el.innerHTML = `<div class="empty"><div class="emoji">📅</div>
       <div class="msg">${L.noExam}</div>
       <div class="sub">${L.addExam}</div></div>`; return;
   }
-  el.innerHTML = STATE.exams.map(ex => {
+  el.innerHTML = visibleExams.map(ex => {
     const topics = STATE.topics.filter(t => t.exam_id === ex.id);
     const doneT  = topics.filter(t=>t.is_done).length;
     const pct    = topics.length ? Math.round((doneT/topics.length)*100) : 0;
@@ -2835,7 +2905,7 @@ async function addManual() {
   const _dow = detectWeeklyDow(_txt);
   const _due = due || (_dow!=null ? nextDowDate(_dow) : null);
   const task = {
-    id: uid(), type: (looksLikeExam(_txt) ? 'exam' : manualType),
+    id: uid(), type: routeTaskType(_txt),
     original_text: title, parsed_title: title,
     subject: 'Other', due_date: _due, points: null,
     priority: calcPriority(_due, null),
@@ -2858,6 +2928,7 @@ async function addManual() {
     }
   }
   document.getElementById('f-title').value  = '';
+  syncManualTypeFromTitle('');
   document.getElementById('f-due').value    = '';
   const wasRepeat = manualRepeat;
   manualRepeat = false;
@@ -3333,18 +3404,17 @@ function showParsedPreview(items) {
     const isTask = task.record_type !== 'event' && task.record_type !== 'info';
     const isEvent = task.record_type === 'event';
     const isInfo = task.record_type === 'info';
-    const parsedTag = normalizeParsedTag(task.parsed_tag || task.tag || task.type);
+    const parsedTag = isTask ? routeParsedTaskTag(task) : normalizeParsedTag(task.parsed_tag || task.tag || task.type);
     if (isTask) task.parsed_tag = parsedTag;
+    const hasExaminationMarker = isTask && parsedTag === 'exam';
 
     // Type badge
     let typeBadge = '';
     if (isInfo) typeBadge = `<span class="tag" style="background:#ede9fe;color:#5b21b6">📝 ${L.infoType}</span>`;
     else if (isEvent) typeBadge = `<span class="tag tag-today">📅 Event</span>`;
     else typeBadge = `<select class="parsed-tag-select" id="pi-tag-${i}" aria-label="Tag" onchange="setParsedTag(${i},this.value)">
-      <option value="todo" ${parsedTag==='todo'?'selected':''}>ต้องทำ</option>
-      <option value="homework" ${parsedTag==='homework'?'selected':''}>การบ้าน</option>
-      <option value="exam" ${parsedTag==='exam'?'selected':''}>Exam</option>
-      <option value="quiz" ${parsedTag==='quiz'?'selected':''}>Quiz</option>
+      <option value="homework" ${parsedTag==='homework'?'selected':''} ${hasExaminationMarker?'disabled':''}>การบ้าน</option>
+      <option value="exam" ${parsedTag==='exam'?'selected':''} ${hasExaminationMarker?'':'disabled'}>Exam · examination</option>
     </select>`;
 
     // Editable date row — shown for tasks and events
@@ -3370,7 +3440,7 @@ function showParsedPreview(items) {
             style="flex:1;min-width:80px;font-size:0.83rem;font-weight:700;font-family:inherit;color:var(--text);background:transparent;border:1.5px solid transparent;border-radius:6px;padding:2px 4px;outline:none"
             onfocus="this.style.borderColor='var(--border)';this.style.background='var(--surface)'"
             onblur="this.style.borderColor='transparent';this.style.background='transparent'"
-            oninput="parsedResults[${i}].parsed_title=this.value">
+            oninput="setParsedTitle(${i},this.value)">
           ${dup?`<span class="tag tag-urgent" style="font-size:0.6rem">${L.dupWarning}</span>`:''}
         </div>
         ${task.original_text!==task.parsed_title?`<div class="parsed-item-orig">${escHtml(task.original_text)}</div>`:''}
@@ -3465,7 +3535,7 @@ async function confirmParsed() {
     if (looksWeekly(_txt)) { t.recurring_weekly = true; const _d = detectWeeklyDow(_txt); if (!t.due_date && _d!=null) t.due_date = nextDowDate(_d); }
   });
   const newTasks = taskItems.map(t => ({
-    id: uid(), type: t.parsed_tag === 'todo' ? 'todo' : 'homework',
+    id: uid(), type: routeTaskType((t.original_text||'')+' '+(t.parsed_title||'')),
     original_text: t.original_text||'',
     parsed_title: t.parsed_title||t.original_text,
     subject: t.subject||'Other',
@@ -3546,7 +3616,7 @@ function buildLineMessage() {
   const uniforms = getUniformForDate(todayStr);
 
   const urgent    = STATE.tasks.filter(t=>isUrgentTask(t));
-  const todayTodo = STATE.tasks.filter(t=>!t.is_done&&t.type==='todo');
+  const todayTodo = STATE.tasks.filter(t=>!t.is_done&&effType(t)==='todo');
   const done      = STATE.tasks.filter(t=>t.is_done).length;
   const total     = STATE.tasks.length;
 
@@ -3653,7 +3723,7 @@ function showAutocomplete(q, tab) {
   const ql = q.toLowerCase();
   const type = tab === 'hw' ? 'homework' : 'todo';
   const matches = STATE.tasks
-    .filter(t => t.type === type && (
+    .filter(t => effType(t) === type && (
       (t.parsed_title||'').toLowerCase().includes(ql) ||
       (t.original_text||'').toLowerCase().includes(ql)
     ))
@@ -3778,9 +3848,23 @@ function setTodoFilter(f, btn) {
 }
 
 function setType(t) {
-  manualType = t;
-  document.getElementById('type-hw').classList.toggle('active',   t==='homework');
-  document.getElementById('type-exam').classList.toggle('active', t==='exam');
+  syncManualTypeFromTitle(document.getElementById('f-title').value);
+}
+
+function syncManualTypeFromTitle(title) {
+  const hasMarker = looksLikeExam(title);
+  manualType = routeTaskType(title);
+  const homeworkButton = document.getElementById('type-hw');
+  const examButton = document.getElementById('type-exam');
+  if (homeworkButton) {
+    homeworkButton.disabled = hasMarker;
+    homeworkButton.classList.toggle('active', !hasMarker);
+  }
+  if (examButton) {
+    examButton.disabled = !hasMarker;
+    examButton.classList.toggle('active', hasMarker);
+    examButton.title = hasMarker ? 'The exact word examination was found' : 'Use the exact word examination to route this as an exam';
+  }
 }
 
 /* ═══════════════════════════════════════
@@ -4843,8 +4927,9 @@ For each TASK return JSON with:
 - record_type: "task"
 - original_text: exact text as written (preserve Thai and English exactly)
 - parsed_title: exact text copied verbatim as written on the paper, in its original language — do NOT translate between Thai and English, do NOT summarize or rephrase or clean up. Copy the characters as-is (truncate to 80 chars only if the line is longer)
-- type: "homework", "todo", or "exam" (use "exam" when the text mentions a test/exam/quiz/midterm/final, or Thai "สอบ")
-- tag: "ต้องทำ", "การบ้าน", "exam", or "quiz". Use "exam" for formal tests/exams and "quiz" for quizzes; the parent can edit this before saving.
+- type: "homework" or "exam" (use "exam" ONLY if the task text contains the exact standalone English word "examination", case-insensitive)
+- tag: "การบ้าน" or "exam". Use "exam" only when that exact word "examination" appears; every other task record must be homework.
+- STRICT ROUTING: "exam", "exams", "quiz", "test", "midterm", "final", Thai "สอบ", or context/date clues do NOT trigger the Exam section; route them as homework. Do not return task type "todo" or use "quiz" as a separate category.
 - subject: Math | Thai | English | Science | Social | Chinese | PE | Other
 - due_date: YYYY-MM-DD (apply date rules above), else null
 - points: integer if points/marks/% mentioned, else null
@@ -4881,10 +4966,10 @@ function openEditSheet(id) {
   if (!task) return;
   editingTaskId = id;
   editSubj = task.subject || 'Other';
-  editType = (task.type==='exam'||task.type==='note') ? task.type : 'homework';
+  editType = effType(task);
   document.getElementById('edit-title').value  = task.parsed_title || task.original_text || '';
   document.getElementById('edit-due').value    = task.due_date || '';
-  setEditType(editType);
+  syncEditTypeFromTitle(document.getElementById('edit-title').value);
   const editStamp = document.getElementById('edit-created-stamp');
   if (editStamp) editStamp.innerHTML = task.created_at ? createdStamp(task.created_at) : '';
   document.getElementById('edit-overlay').classList.add('open');
@@ -4905,9 +4990,36 @@ function setEditSubj(s, btn) {
 }
 
 function setEditType(t) {
-  editType = t;
-  document.getElementById('edit-type-hw').classList.toggle('active',   t==='homework');
-  document.getElementById('edit-type-exam').classList.toggle('active', t==='exam');
+  const task = STATE.tasks.find(item => item.id === editingTaskId);
+  if (task && isNonTaskRecordType(task.type)) {
+    editType = task.type;
+  } else {
+    editType = routeTaskType((task && task.original_text || '') + ' ' + document.getElementById('edit-title').value);
+  }
+  const hasMarker = editType === 'exam';
+  const homeworkButton = document.getElementById('edit-type-hw');
+  const examButton = document.getElementById('edit-type-exam');
+  if (homeworkButton) {
+    homeworkButton.disabled = hasMarker || editType !== 'homework';
+    homeworkButton.classList.toggle('active', editType === 'homework');
+  }
+  if (examButton) {
+    examButton.disabled = !hasMarker;
+    examButton.classList.toggle('active', hasMarker);
+    examButton.title = hasMarker ? 'The exact word examination was found' : 'Use the exact word examination to route this as an exam';
+  }
+}
+
+function syncEditTypeFromTitle(title) {
+  const task = STATE.tasks.find(item => item.id === editingTaskId);
+  if (task && isNonTaskRecordType(task.type)) {
+    editType = task.type;
+    setEditType(editType);
+    return;
+  }
+  const input = document.getElementById('edit-title');
+  if (input && input.value !== title) input.value = title;
+  setEditType(routeTaskType(title));
 }
 
 async function saveEdit() {
@@ -4924,11 +5036,13 @@ async function saveEdit() {
   task.original_text = originalMatchedTitle ? title : task.original_text;
   task.subject  = editSubj;
   task.due_date = due;
-  task.type     = editType;
+  const nextType = isNonTaskRecordType(task.type) ? task.type : routeTaskType((task.original_text||'') + ' ' + title);
+  editType = nextType;
+  task.type     = nextType;
   task.priority = calcPriority(due, task.points);
 
   renderAll(); attachSwipeListeners();
-  const payload = { parsed_title: task.parsed_title, subject: editSubj, due_date: due, type: editType, priority: task.priority };
+  const payload = { parsed_title: task.parsed_title, subject: editSubj, due_date: due, type: nextType, priority: task.priority };
   if (USE_LOCAL) {
     saveLocal();
     queueMutation('tasks', 'update', payload, editingTaskId, previous);
@@ -4982,7 +5096,7 @@ function renderExamBanner() {
   if (!wrap) return;
 
   const examItems = STATE.exams
-    .filter(e => e.exam_date)
+    .filter(e => e.exam_date && isExamWithinHistoryWindow(e.exam_date))
     .map(e => {
       const diff = diffD(parseD(e.exam_date));
       if (diff < 0) return null;
@@ -4991,7 +5105,7 @@ function renderExamBanner() {
     .filter(Boolean);
 
   const taskExamItems = STATE.tasks
-    .filter(tt => tt.type === 'exam' && !tt.is_done && tt.due_date)
+    .filter(tt => effType(tt) === 'exam' && !tt.is_done && tt.due_date && isExamWithinHistoryWindow(tt.due_date))
     .map(tt => {
       const diff = diffD(parseD(tt.due_date));
       if (diff < 0) return null;
@@ -5068,12 +5182,12 @@ function limitUpcomingAssessments(items, maxItems = 3, windowDays = 7) {
 function getAssessmentPopupItems(exams, tasks, todayIso) {
   const reference = new Date(`${todayIso || new Date().toISOString().slice(0, 10)}T12:00:00`);
   const dayDiff = date => date ? Math.round((new Date(`${date}T12:00:00`) - reference) / 86400000) : null;
-  const dedicated = exams.map(exam => ({
+  const dedicated = exams.filter(exam => isExamWithinHistoryWindow(exam.exam_date, todayIso)).map(exam => ({
     id: exam.id, name: exam.name || 'Exam', date: exam.exam_date || null,
     days: dayDiff(exam.exam_date), source: 'exam'
   }));
   const legacy = tasks
-    .filter(task => task.type === 'exam' && !task.is_done)
+    .filter(task => effType(task) === 'exam' && !task.is_done && isExamWithinHistoryWindow(task.due_date, todayIso))
     .map(task => ({
       id: task.id, name: task.parsed_title || task.original_text || 'Exam', date: task.due_date || null,
       days: dayDiff(task.due_date), source: 'task'
@@ -5185,7 +5299,7 @@ function closeAssessmentPopup() {
    FILTER TAB COUNTS
 ═══════════════════════════════════════ */
 function updateFilterCounts() {
-  const hw = STATE.tasks.filter(t => t.type==='homework' && !t.is_done);
+  const hw = STATE.tasks.filter(t => effType(t)==='homework' && !t.is_done);
   const counts = {
     today:   hw.filter(t => t.due_date && diffD(parseD(t.due_date))===0).length,
     week:    hw.filter(t => t.due_date && diffD(parseD(t.due_date))>=0 && diffD(parseD(t.due_date))<=7).length,
@@ -5362,13 +5476,27 @@ function fabGallery() {
   setTimeout(() => document.getElementById('file-input').click(), 200);
 }
 function fabManual() {
+  syncFabTypeFromTitle(document.getElementById('fab-title-inp').value);
   document.getElementById('fab-quick-form').style.display = 'block';
   document.getElementById('fab-title-inp').focus();
 }
 function setFabType(type) {
-  fabType = type;
-  document.getElementById('fab-type-hw').classList.toggle('active',   type==='homework');
-  document.getElementById('fab-type-exam').classList.toggle('active', type==='exam');
+  syncFabTypeFromTitle(document.getElementById('fab-title-inp').value);
+}
+function syncFabTypeFromTitle(title) {
+  const hasMarker = looksLikeExam(title);
+  fabType = routeTaskType(title);
+  const homeworkButton = document.getElementById('fab-type-hw');
+  const examButton = document.getElementById('fab-type-exam');
+  if (homeworkButton) {
+    homeworkButton.disabled = hasMarker;
+    homeworkButton.classList.toggle('active', !hasMarker);
+  }
+  if (examButton) {
+    examButton.disabled = !hasMarker;
+    examButton.classList.toggle('active', hasMarker);
+    examButton.title = hasMarker ? 'The exact word examination was found' : 'Use the exact word examination to route this as an exam';
+  }
 }
 function setQDate(key, btn) {
   fabQDate = key;
@@ -5392,7 +5520,7 @@ async function fabAddTask() {
   const _dow = detectWeeklyDow(_txt);
   const _due = fabQDateVal || (_dow!=null ? nextDowDate(_dow) : null);
   const task = {
-    id: uid(), type: (looksLikeExam(_txt) ? 'exam' : fabType),
+    id: uid(), type: routeTaskType(_txt),
     original_text: title, parsed_title: title,
     subject: fabSubject, due_date: _due, points: null,
     priority: calcPriority(_due, null),
@@ -5413,6 +5541,7 @@ async function fabAddTask() {
     }
   }
   document.getElementById('fab-title-inp').value = '';
+  syncFabTypeFromTitle('');
   setQDate('none', document.getElementById('qd-none'));
   closeFab();
   navigator.vibrate && navigator.vibrate(40);
@@ -5672,7 +5801,7 @@ let lastTodayDone = 0;
 
 function checkCelebration() {
   const todayTasks = STATE.tasks.filter(t =>
-    t.type === 'homework' &&
+    effType(t) === 'homework' &&
     t.due_date && diffD(parseD(t.due_date)) === 0
   );
   if (!todayTasks.length) return;
