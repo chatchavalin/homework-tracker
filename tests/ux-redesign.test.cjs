@@ -164,7 +164,19 @@ test('quiet task rows use a three-dot menu for secondary actions', () => {
   assert.doesNotMatch(menuSource, /closeTaskMenus\(\);/);
 });
 
-test('quiet task rows keep the title, exam badge, and due label on one line', () => {
+test('quiet task rows wrap only overflowing homework titles, not badges or due labels', () => {
+  const longStyle = SOURCE.match(/#hw-list \.task-title\.is-long\{([^}]+)\}/)?.[1] || '';
+  assert.match(longStyle, /-webkit-line-clamp:2/);
+  assert.match(longStyle, /white-space:normal/);
+  assert.match(extractFunction('renderHW'), /fitHomeworkTitles\(\)/);
+  const classes = new Set();
+  const title = { clientWidth: 100, scrollWidth: 150, classList: { add: c => classes.add(c), remove: c => classes.delete(c) } };
+  const { fitHomeworkTitles } = loadFunctions(['fitHomeworkTitles'], { document: { querySelectorAll: () => [title] } });
+  fitHomeworkTitles();
+  assert.ok(classes.has('is-long'));
+  title.clientWidth = 150;
+  fitHomeworkTitles();
+  assert.ok(!classes.has('is-long'), 'return to the original font when the full title fits');
   const quietStyles = SOURCE.slice(SOURCE.indexOf('/* Quiet list:'), SOURCE.indexOf('</style>', SOURCE.indexOf('/* Quiet list:')));
   assert.match(quietStyles, /\.quiet-task-row \.task-body\{display:flex/);
   assert.match(quietStyles, /\.quiet-task-row \.task-title\{[^}]*white-space:nowrap/);

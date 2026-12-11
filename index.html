@@ -982,6 +982,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .quiet-task-row.is-done{opacity:.55}
 .quiet-task-row .check{width:25px;height:25px;min-width:25px}
 .quiet-task-row .task-title{min-width:0;overflow:hidden;flex:1;font-size:.94rem;font-weight:650;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
+#hw-list .task-title.is-long{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  white-space:normal;overflow-wrap:anywhere;font-size:.8125rem;line-height:1.35;
+}
 .quiet-task-row .task-meta{display:flex;min-width:0;flex:0 0 auto;flex-wrap:nowrap;align-items:center;gap:5px;margin:0}
 .quiet-task-row .task-meta .type-chip,.quiet-task-row .task-meta .overdue-badge,.quiet-task-row .task-meta .due-chip{flex-shrink:0}
 .quiet-task-row .due-chip{margin-left:0}
@@ -2558,6 +2562,16 @@ window.addEventListener('resize', closeTaskMenus);
 /* ═══════════════════════════════════════
    RENDER LISTS
 ═══════════════════════════════════════ */
+function fitHomeworkTitles() {
+  const titles = Array.from(document.querySelectorAll('#hw-list .task-title'));
+  // Measure at the normal one-line size, in batches to avoid a layout per row.
+  titles.forEach(title => title.classList.remove('is-long'));
+  const longTitles = titles.filter(title => title.clientWidth && title.scrollWidth > title.clientWidth);
+  longTitles.forEach(title => title.classList.add('is-long'));
+}
+new ResizeObserver(fitHomeworkTitles).observe(document.getElementById('hw-list'));
+document.fonts?.addEventListener('loadingdone', fitHomeworkTitles);
+
 function renderHW() {
   const el = document.getElementById('hw-list');
   if (!el) return;
@@ -2612,6 +2626,7 @@ function renderHW() {
     if (done.length && effectiveFilter === 'all') html += `<details class="completed-drawer" open><summary>✅ ${currentLang === 'en' ? 'Completed' : 'เสร็จแล้ว'} <span>${done.length}</span></summary>${done.map(taskCardHTML).join('')}</details>`;
   }
   el.innerHTML = html;
+  fitHomeworkTitles();
   attachSwipeListeners();
   initMerge();
 }
