@@ -31,18 +31,21 @@ export default async function handler(req, res) {
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
 
   try {
-    // Look up by calendar event id — this is what lets us update the card if the
-    // date or title changes later on the calendar, instead of only inserting once.
-    const lookupUrl = `${url}/rest/v1/exams?select=id,name,exam_date&cal_event_id=eq.${encodeURIComponent(eventId)}`;
+    // A shared calendar event can create a separate exam card for each child.
+    const identity = `kid_id=eq.${kid}&cal_event_id=eq.${encodeURIComponent(eventId)}`;
+    const lookupUrl = `${url}/rest/v1/exams?select=id,name,exam_date&${identity}`;
     const d = await fetch(lookupUrl, { headers });
-    const existing = d.ok ? await d.json() : [];
+    const existing = d.ok ? await d.json() : null;
+    if (!Array.isArray(existing)) {
+      return res.status(200).json({ ok: false, reason: 'duplicate lookup failed' });
+    }
 
     if (existing.length) {
       const row = existing[0];
       if (row.name === name && row.exam_date === date) {
         return res.status(200).json({ ok: true, skipped: 'up-to-date' });
       }
-      const r = await fetch(`${url}/rest/v1/exams?id=eq.${row.id}`, {
+      const r = await fetch(`${url}/rest/v1/exams?id=eq.${encodeURIComponent(row.id)}&${identity}`, {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify({ name, exam_date: date }),

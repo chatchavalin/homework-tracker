@@ -62,6 +62,34 @@ test('exam list hides records older than seven local calendar days but keeps the
   assert.equal(list.innerHTML.includes('At cutoff'), true);
 });
 
+test('exam cards order today, nearest upcoming, recent past, then undated without changing source order', () => {
+  class FrozenDate extends Date {
+    constructor(...args) { super(...(args.length ? args : ['2026-11-29T09:00:00'])); }
+  }
+  const exams = [
+    { id: 'past-old', name: 'Past old', exam_date: '2026-11-24' },
+    { id: 'future-far', name: 'Future far', exam_date: '2026-12-03' },
+    { id: 'undated', name: 'No date', exam_date: null },
+    { id: 'past-near', name: 'Past near', exam_date: '2026-11-28' },
+    { id: 'future-near', name: 'Future near', exam_date: '2026-11-30' },
+    { id: 'today', name: 'Today', exam_date: '2026-11-29' },
+    { id: 'today-tie', name: 'Today tie', exam_date: '2026-11-29' },
+  ];
+  const originalOrder = exams.map(exam => exam.id);
+  const list = { innerHTML: '' };
+  context.Date = FrozenDate;
+  context.document = { getElementById: () => list };
+  context.STATE = { exams, topics: [] };
+  context.t = () => ({ noExam: 'None', addExam: 'Add', daysOver: 'past', daysAgo: 'days', examToday: 'today', daysLeft: 'left', studiedOf: 'Done', topics: 'topics', topicPh: 'topic' });
+  context.parseD = value => new Date(`${value}T12:00:00`);
+  context.diffD = () => 0;
+  context.escHtml = value => String(value);
+  context.__api.renderExams();
+  assert.deepEqual(Array.from(list.innerHTML.matchAll(/id="ex-([^"]+)"/g), match => match[1]),
+    ['today', 'today-tie', 'future-near', 'future-far', 'past-near', 'past-old', 'undated']);
+  assert.deepEqual(exams.map(exam => exam.id), originalOrder);
+});
+
 test('assessment popup includes only upcoming dedicated exams and exact-marker legacy exam tasks', () => {
   const today = '2026-07-14';
   const items = getAssessmentPopupItems([

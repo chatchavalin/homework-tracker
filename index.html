@@ -3,7 +3,7 @@
 <head>
 <!-- redeploy nudge v3 -->
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="/manifest.json?v=modern-2">
 <link rel="icon" type="image/svg+xml" href="/app-mark.svg?v=modern-2">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=modern-2">
@@ -359,15 +359,18 @@ input,textarea,select{font-family:inherit}
 
 /* FAB sheet */
 .fab-sheet{
-  position:fixed;inset:0;z-index:49;
+  position:fixed;inset:0;z-index:110;
   display:none;align-items:flex-end;justify-content:center;
 }
 .fab-sheet.open{display:flex}
 .fab-backdrop{position:absolute;inset:0;background:rgba(13,46,26,0.4)}
 .fab-menu{
   position:relative;width:100%;max-width:480px;
+  max-height:calc(100vh - env(safe-area-inset-top) - 8px);
+  max-height:calc(100dvh - env(safe-area-inset-top) - 8px);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   background:var(--surface);border-radius:24px 24px 0 0;
-  padding:20px 20px 36px;z-index:1;
+  padding:20px 20px calc(36px + env(safe-area-inset-bottom));z-index:1;
   box-shadow:0 -8px 32px rgba(22,163,74,0.15);
 }
 .fab-menu-title{
@@ -1368,7 +1371,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 <!-- Edit Sheet -->
 <div id="confirm-overlay" class="confirm-overlay" onclick="if(event.target===this)closeConfirm()">
-    <div class="confirm-box">
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
       <div class="confirm-title" id="confirm-title">ลบรายการนี้?</div>
       <div class="confirm-msg" id="confirm-msg"></div>
       <div class="confirm-actions">
@@ -1378,11 +1381,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     </div>
   </div>
   <div class="edit-sheet-overlay" id="edit-overlay" onclick="closeEditSheet(event)">
-  <div class="edit-sheet">
-    <button class="edit-sheet-close" onclick="closeEditSheetDirect()">✕</button>
+  <div class="edit-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-sheet-title">
+    <button class="edit-sheet-close" aria-label="Close / ปิด" onclick="closeEditSheetDirect()">✕</button>
     <div class="edit-sheet-title" id="edit-sheet-title">✏️ แก้ไขงาน</div>
     <div id="edit-created-stamp" style="font-size:0.6rem;color:var(--muted);opacity:0.7;margin-bottom:10px;font-weight:600"></div>
-    <input class="form-input" id="edit-title" style="margin-bottom:10px" placeholder="ชื่องาน" oninput="syncEditTypeFromTitle(this.value)">
+    <input class="form-input" id="edit-title" aria-label="Task title / ชื่องาน" style="margin-bottom:10px" placeholder="ชื่องาน" oninput="syncEditTypeFromTitle(this.value)">
     <div class="form-label" id="edit-due-label" style="margin-bottom:6px">วันส่ง</div>
     <input class="form-input" id="edit-due" type="date" style="margin-bottom:10px">
     <div class="form-label" id="edit-type-label" style="margin-bottom:6px">ประเภท</div>
@@ -1452,7 +1455,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <button class="undo-btn" id="undo-action-btn" onclick="undoDelete()">↩ Undo</button>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-atomic="true"></div>
 
 <div class="merge-toast" id="merge-toast"></div>
 <script>
@@ -1693,28 +1696,28 @@ function renderKidSwitcher() {
   const photo = localStorage.getItem('ht_photo_' + currentKid);
   const avatar = photo
     ? `<img src="${photo}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2.5px solid rgba(255,255,255,0.7);flex-shrink:0">`
-    : `<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.25);border:2.5px solid rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0">${kid.emoji}</div>`;
+    : `<span style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.25);border:2.5px solid rgba(255,255,255,0.5);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0">${kid.emoji}</span>`;
 
   el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:7px;cursor:pointer" onclick="toggleKidMenu()">
+    <button type="button" style="display:flex;align-items:center;gap:7px;cursor:pointer;color:inherit" id="kid-trigger" aria-controls="kid-menu" aria-expanded="false" onclick="toggleKidMenu()">
       ${avatar}
-      <div style="display:flex;flex-direction:column;line-height:1.2">
+      <span style="display:flex;flex-direction:column;line-height:1.2">
         <span style="font-size:0.78rem;font-weight:800">${kid.name}</span>
         <span style="font-size:0.58rem;opacity:0.65">▼ switch</span>
-      </div>
-    </div>
+      </span>
+    </button>
     <div id="kid-menu" style="display:none;position:absolute;top:54px;right:0;background:white;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,0.18);padding:8px;z-index:200;min-width:160px">
       ${Object.values(KIDS).map(k => {
         const kPhoto = localStorage.getItem('ht_photo_' + k.id);
         const kAvatar = kPhoto
           ? `<img src="${kPhoto}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0">`
-          : `<div style="width:32px;height:32px;border-radius:50%;background:#f0f0f0;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">${k.emoji}</div>`;
+          : `<span style="width:32px;height:32px;border-radius:50%;background:#f0f0f0;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">${k.emoji}</span>`;
         return `
         <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;${currentKid===k.id?'background:var(--primary-lt)':''}">
-          <div onclick="switchKid('${k.id}')" style="display:flex;align-items:center;gap:8px;flex:1">
+          <button type="button" onclick="chooseKid('${k.id}')" style="display:flex;align-items:center;gap:8px;flex:1">
             ${kAvatar}
             <span style="font-size:0.88rem;font-weight:700;color:#1a1a2e">${k.name} ${currentKid===k.id?'✓':''}</span>
-          </div>
+          </button>
           <button onclick="event.stopPropagation();pickKidPhoto('${k.id}')" style="cursor:pointer;padding:5px 8px;border-radius:6px;background:#f3f4f6;font-size:0.75rem;color:#6b7280;font-weight:700;white-space:nowrap;border:none" title="Change photo">
             📷
           </button>
@@ -1723,17 +1726,21 @@ function renderKidSwitcher() {
     </div>`;
 }
 
-function toggleKidMenu() {
+function chooseKid(id) {
+  switchKid(id);
+  toggleKidMenu(false);
+  document.getElementById('kid-trigger')?.focus();
+}
+function toggleKidMenu(open) {
   const menu = document.getElementById('kid-menu');
-  if (menu) menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+  if (!menu) return;
+  open ??= menu.style.display === 'none';
+  menu.style.display = open ? 'block' : 'none';
+  document.getElementById('kid-trigger').setAttribute('aria-expanded', String(open));
 }
 
-// Close kid menu when clicking outside
 document.addEventListener('click', e => {
-  if (!e.target.closest('#kid-switcher')) {
-    const menu = document.getElementById('kid-menu');
-    if (menu) menu.style.display = 'none';
-  }
+  if (!e.target.closest('#kid-switcher')) toggleKidMenu(false);
 });
 
 let pendingPhotoKid = null;
@@ -1980,25 +1987,38 @@ function updateSyncStatusUI() {
   updateOfflineChip();
 }
 
-async function replayPendingMutations() {
+let pendingReplay = null;
+function replayPendingMutations() {
+  if (!pendingReplay) pendingReplay = replayPendingBatch().finally(() => { pendingReplay = null; });
+  return pendingReplay;
+}
+
+async function replayPendingBatch() {
   if (USE_LOCAL || !sb) return { sent: 0, failed: 0 };
-  let pending = getPendingMutations();
-  let sent = 0, failed = 0;
-  for (const item of pending) {
-    if (item.status === 'done') continue;
-    let result;
-    if (item.op === 'insert') result = await sb.from(item.table).insert(item.payload);
-    else if (item.op === 'update') result = await sb.from(item.table).update(item.payload).eq('id', item.entity_id);
-    else if (item.op === 'delete') result = await sb.from(item.table).delete().eq('id', item.entity_id);
-    if (result?.error) {
-      item.status = 'failed'; item.error = result.error.message || 'sync failed'; failed++;
-    } else {
-      item.status = 'done'; sent++;
+  const blocked = new Set(), completed = new Set(), errors = new Map();
+  let sent = 0;
+  for (const item of getPendingMutations()) {
+    if (item.status === 'done') { completed.add(item.op_id); continue; }
+    const key = JSON.stringify([item.table, item.entity_id]);
+    if (blocked.has(key)) continue;
+    try {
+      let result;
+      if (item.op === 'insert') result = await sb.from(item.table).insert(item.payload);
+      else if (item.op === 'update') result = await sb.from(item.table).update(item.payload).eq('id', item.entity_id);
+      else if (item.op === 'delete') result = await sb.from(item.table).delete().eq('id', item.entity_id);
+      else throw new Error('unknown mutation');
+      if (result?.error) throw result.error;
+      completed.add(item.op_id); sent++;
+    } catch (error) {
+      errors.set(item.op_id, error?.message || 'sync failed');
+      blocked.add(key);
     }
   }
-  pending = pending.filter(item => item.status !== 'done');
-  savePendingMutations(pending);
-  return { sent, failed };
+  // Reconcile only attempted operations; edits queued during network waits stay in order.
+  const remaining = getPendingMutations().filter(item => !completed.has(item.op_id));
+  savePendingMutations(remaining.map(item => errors.has(item.op_id)
+    ? { ...item, status: 'failed', error: errors.get(item.op_id) } : item));
+  return { sent, failed: errors.size };
 }
 
 function loadFromLocal() {
@@ -2545,6 +2565,7 @@ function taskMenuAction(event, id, action) {
     clickedMenu.style.left = '';
     clickedMenu.style.top = '';
   }
+  if (action === 'edit' || action === 'delete') document.getElementById('tc-' + id)?.querySelector('.task-menu-btn')?.focus();
   if (action === 'edit') openEditSheet(id);
   if (action === 'duplicate') duplicateTask(id);
   if (action === 'attach') cardAttachPhoto(id);
@@ -2692,7 +2713,20 @@ function isExamWithinHistoryWindow(examDate, todayIso) {
 
 function renderExams() {
   const el = document.getElementById('exam-list');
-  const visibleExams = STATE.exams.filter(ex => isExamWithinHistoryWindow(ex.exam_date));
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const visibleExams = STATE.exams
+    .filter(ex => isExamWithinHistoryWindow(ex.exam_date, todayIso))
+    .sort((a, b) => {
+      const dateA = a.exam_date ? String(a.exam_date).slice(0, 10) : '';
+      const dateB = b.exam_date ? String(b.exam_date).slice(0, 10) : '';
+      const rank = date => !date ? 3 : date === todayIso ? 0 : date > todayIso ? 1 : 2;
+      const group = rank(dateA) - rank(dateB);
+      if (group) return group;
+      if (!dateA || !dateB || dateA === dateB) return 0;
+      if (rank(dateA) === 2) return dateA < dateB ? 1 : -1;
+      return dateA > dateB ? 1 : -1;
+    });
   if (!visibleExams.length) {
     const L = t();
     el.innerHTML = `<div class="empty"><div class="emoji">📅</div>
@@ -3972,10 +4006,18 @@ function initMerge() {
   });
 }
 
+let mergeBusy = false;
 async function mergeTasksConfirm(sourceId, targetId) {
   const src = STATE.tasks.find(t => t.id === sourceId);
   const tgt = STATE.tasks.find(t => t.id === targetId);
-  if (!src || !tgt) return;
+  if (mergeBusy || !src || !tgt || !sourceId || !targetId || sourceId === targetId) return;
+  const kid = currentKid;
+  const blocked = () => USE_LOCAL || navigator.onLine === false || getPendingMutations().some(item =>
+    item.table === 'tasks' && item.status !== 'done' && [sourceId, targetId].includes(item.entity_id));
+  if (blocked()) {
+    toast(currentLang === 'en' ? 'Sync both tasks online before merging.' : 'กรุณาออนไลน์และซิงค์ทั้งสองงานก่อนรวม');
+    return;
+  }
 
   // Merge: combine titles and original text, keep target's date/subject/priority
   const mergedTitle = tgt.parsed_title + ' + ' + src.parsed_title;
@@ -3989,27 +4031,36 @@ async function mergeTasksConfirm(sourceId, targetId) {
     points: (tgt.points || 0) + (src.points || 0) || null,
   };
 
-  // Update target, delete source
-  STATE.tasks = STATE.tasks.map(t => t.id === targetId ? merged : t)
-                            .filter(t => t.id !== sourceId);
-  renderAll();
-
   const mergePayload = {
     parsed_title: merged.parsed_title,
     original_text: merged.original_text,
     priority: merged.priority,
     points: merged.points
   };
-  if (USE_LOCAL) {
+  // Separate queue entries cannot enforce update-before-delete. Require returned rows.
+  const confirmed = (result, id) => !result?.error && result?.data?.length === 1 && result.data[0]?.id === id;
+  let saved = false;
+  mergeBusy = true;
+  try {
+    const updated = await sb.from('tasks').update(mergePayload).eq('id', targetId).select('id');
+    if (!confirmed(updated, targetId)) throw new Error('Unconfirmed update');
+    saved = true;
+    if (kid !== currentKid || !STATE.tasks.includes(src) || !STATE.tasks.includes(tgt)) throw new Error('Tasks changed');
+    STATE.tasks = STATE.tasks.map(t => t === tgt ? merged : t);
     saveLocal();
-    queueMutation('tasks', 'update', mergePayload, targetId, tgt);
-    queueMutation('tasks', 'delete', {}, sourceId, src);
-  } else {
-    const updated = await sb.from('tasks').update(mergePayload).eq('id', targetId);
-    const deleted = await sb.from('tasks').delete().eq('id', sourceId);
-    if (updated.error) queueMutation('tasks', 'update', mergePayload, targetId, tgt);
-    if (deleted.error) queueMutation('tasks', 'delete', {}, sourceId, src);
-    if (updated.error || deleted.error) toast('⚠️ รวมงานไว้แล้ว — ส่วนที่ล้มเหลวจะซิงค์ใหม่');
+    if (blocked()) throw new Error('Sync unavailable');
+    const deleted = await sb.from('tasks').delete().eq('id', sourceId).select('id');
+    if (!confirmed(deleted, sourceId) || kid !== currentKid || !STATE.tasks.includes(src)) throw new Error('Unconfirmed deletion');
+    STATE.tasks = STATE.tasks.filter(t => t !== src);
+    saveLocal();
+  } catch {
+    toast(saved
+      ? (currentLang === 'en' ? 'Target saved. Check both tasks before retrying.' : 'บันทึกงานปลายทางแล้ว ตรวจสอบทั้งสองงานก่อนลองใหม่')
+      : (currentLang === 'en' ? 'Merge not confirmed. Source not deleted.' : 'ยืนยันการรวมไม่ได้ ไม่ได้ลบงานต้นทาง'));
+    return;
+  } finally {
+    mergeBusy = false;
+    if (saved && kid === currentKid) renderAll();
   }
   showMergeToast(currentLang === 'en' ? '🔗 Tasks merged!' : '🔗 รวมงานแล้ว!', 2000);
 }
@@ -4988,6 +5039,7 @@ function openEditSheet(id) {
   const editStamp = document.getElementById('edit-created-stamp');
   if (editStamp) editStamp.innerHTML = task.created_at ? createdStamp(task.created_at) : '';
   document.getElementById('edit-overlay').classList.add('open');
+  focusDialog(document.getElementById('edit-overlay'), '#edit-title');
 }
 
 function closeEditSheet(e) {
@@ -4995,6 +5047,7 @@ function closeEditSheet(e) {
 }
 function closeEditSheetDirect() {
   document.getElementById('edit-overlay').classList.remove('open');
+  restoreDialogFocus(document.getElementById('edit-overlay'));
   editingTaskId = null;
 }
 
@@ -5605,13 +5658,13 @@ function renderVerdict() {
       status = isEn ? `all done ✅` : `เสร็จหมด ✅`;
       color = '#d4f5e5';
     }
-    return `<div onclick="switchKid('${id}')" style="flex:1;display:flex;align-items:center;gap:6px;background:${color};border-radius:10px;padding:7px 10px;cursor:pointer">
+    return `<button type="button" onclick="chooseKid('${id}')" style="flex:1;display:flex;align-items:center;gap:6px;background:${color};border-radius:10px;padding:7px 10px;cursor:pointer">
       ${avatar}
-      <div style="line-height:1.2;min-width:0">
-        <div style="font-size:0.72rem;font-weight:800;color:#1a1a2e">${v.kid.name}</div>
-        <div style="font-size:0.68rem;font-weight:700;color:#4a4a5a;white-space:nowrap">${status}</div>
-      </div>
-    </div>`;
+      <span style="line-height:1.2;min-width:0">
+        <span style="font-size:0.72rem;font-weight:800;color:#1a1a2e">${v.kid.name}</span>
+        <span style="font-size:0.68rem;font-weight:700;color:#4a4a5a;white-space:nowrap">${status}</span>
+      </span>
+    </button>`;
   }).join('');
 
   wrap.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:12px">${rows}</div>`;
@@ -5654,11 +5707,11 @@ function renderRightNow() {
   const tasksHTML = urgent.map(t => {
     const dl = dueLabel(t.due_date);
     return `
-    <div class="rightnow-task" onclick="toggleTask('${t.id}')">
-      <div class="rightnow-check ${t.is_done?'done':''}">✓</div>
-      <div class="rightnow-task-title">${escHtml(t.parsed_title||t.original_text)}</div>
-      ${dl ? `<div class="rightnow-due">${dl.text}</div>` : ''}
-    </div>`;
+    <button type="button" class="rightnow-task" style="color:inherit;text-align:left" aria-pressed="${!!t.is_done}" onclick="toggleTask('${t.id}')">
+      <span class="rightnow-check ${t.is_done?'done':''}">✓</span>
+      <span class="rightnow-task-title">${escHtml(t.parsed_title||t.original_text)}</span>
+      ${dl ? `<span class="rightnow-due">${dl.text}</span>` : ''}
+    </button>`;
   }).join('');
 
   wrap.innerHTML = `
@@ -5896,9 +5949,41 @@ function dismissInstall() {
 ═══════════════════════════════════════ */
 
 /* ── delete confirm + attachments ── */
+const dialogOpeners = new Map();
+function focusDialog(overlay, selector) {
+  dialogOpeners.set(overlay, document.activeElement);
+  overlay.querySelector(selector)?.focus();
+}
+function restoreDialogFocus(overlay) {
+  const opener = dialogOpeners.get(overlay);
+  dialogOpeners.delete(overlay);
+  if (opener?.isConnected) opener.focus();
+}
+function handleDialogKey(event) {
+  const overlay = document.querySelector('#confirm-overlay.open') || document.querySelector('#edit-overlay.open');
+  if (event.key === 'Escape') {
+    if (overlay) {
+      event.preventDefault();
+      if (overlay.id === 'confirm-overlay') closeConfirm();
+      else closeEditSheetDirect();
+    } else if (document.getElementById('kid-trigger')?.getAttribute('aria-expanded') === 'true') {
+      toggleKidMenu(false);
+      document.getElementById('kid-trigger').focus();
+    }
+  } else if (overlay && event.key === 'Tab') {
+    const controls = [...overlay.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]')]
+      .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0], last = controls.at(-1);
+    if (first && (!overlay.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last))) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+}
+document.addEventListener('keydown', handleDialogKey);
 let _confirmCb=null;
-function askConfirm(message,onYes,opts){opts=opts||{};var ov=document.getElementById('confirm-overlay');if(!ov){if(window.confirm(message||'')){onYes&&onYes();}return;}document.getElementById('confirm-title').textContent=opts.title||(currentLang==='en'?'Delete this item?':'ลบรายการนี้?');document.getElementById('confirm-msg').textContent=message||'';var ok=document.getElementById('confirm-ok-btn');ok.textContent=opts.okLabel||(currentLang==='en'?'Delete':'ลบ');_confirmCb=onYes;ov.classList.add('open');}
-function closeConfirm(){var ov=document.getElementById('confirm-overlay');if(ov)ov.classList.remove('open');_confirmCb=null;}
+function askConfirm(message,onYes,opts){opts=opts||{};var ov=document.getElementById('confirm-overlay');if(!ov){if(window.confirm(message||'')){onYes&&onYes();}return;}document.getElementById('confirm-title').textContent=opts.title||(currentLang==='en'?'Delete this item?':'ลบรายการนี้?');document.getElementById('confirm-msg').textContent=message||'';var ok=document.getElementById('confirm-ok-btn');ok.textContent=opts.okLabel||(currentLang==='en'?'Delete':'ลบ');_confirmCb=onYes;ov.classList.add('open');focusDialog(ov,'.confirm-cancel');}
+function closeConfirm(){var ov=document.getElementById('confirm-overlay');if(ov)ov.classList.remove('open');restoreDialogFocus(ov);_confirmCb=null;}
 function runConfirm(){var cb=_confirmCb;closeConfirm();if(cb)cb();}
 function confirmDeleteTask(id){var task=(STATE.tasks||[]).find(function(x){return x.id===id;});var name=task?(task.parsed_title||''):'';askConfirm(name,function(){softDeleteTask(id);},{title:currentLang==='en'?'Delete this task?':'ลบงานนี้?'});}
 function handleAttach(input){var files=Array.from(input.files||[]);if(!files.length)return;var pending=files.length,added=0;

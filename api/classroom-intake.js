@@ -36,11 +36,12 @@ export default async function handler(req, res) {
       ? `${url}/rest/v1/tasks?select=id&original_text=ilike.*${encodeURIComponent(src)}*`
       : `${url}/rest/v1/tasks?select=id&kid_id=eq.${kid}&parsed_title=eq.${encodeURIComponent(title)}`;
     const d = await fetch(dupUrl, { headers });
-    if (d.ok) {
-      const existing = await d.json();
-      if (existing.length) {
-        return res.status(200).json({ ok: true, skipped: 'duplicate', count: existing.length });
-      }
+    const existing = d.ok ? await d.json() : null;
+    if (!Array.isArray(existing)) {
+      return res.status(200).json({ ok: false, reason: 'duplicate lookup failed' });
+    }
+    if (existing.length) {
+      return res.status(200).json({ ok: true, skipped: 'duplicate', count: existing.length });
     }
 
     const row = {

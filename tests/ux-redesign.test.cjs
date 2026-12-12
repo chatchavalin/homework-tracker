@@ -46,6 +46,19 @@ const fixtures = [
 
 const now = new Date('2026-09-20T09:00:00');
 
+test('mobile add sheet overlays bottom navigation and scrolls to the submit button', () => {
+  const navStyles = SOURCE.match(/\.bottom-nav\{[^}]+\}/)?.[0] || '';
+  const sheetStyles = SOURCE.match(/\.fab-sheet\{[^}]+\}/)?.[0] || '';
+  const menuStyles = SOURCE.match(/\.fab-menu\{[^}]+\}/)?.[0] || '';
+  const navZ = Number(navStyles.match(/z-index:(\d+)/)?.[1]);
+  const sheetZ = Number(sheetStyles.match(/z-index:(\d+)/)?.[1]);
+  assert.ok(sheetZ > navZ, 'the sheet must not be hidden behind the fixed bottom navigation');
+  assert.match(menuStyles, /max-height:calc\(100dvh/);
+  assert.match(menuStyles, /overflow-y:auto/);
+  assert.match(menuStyles, /overscroll-behavior:contain/);
+  assert.match(SOURCE, /class="fab-add-btn" onclick="fabAddTask\(\)"/);
+});
+
 test('priority rank keeps high priority ahead of medium and low', () => {
   const { taskPriorityRank, sortTasksForDisplay } = loadFunctions(['taskPriorityRank', 'sortTasksForDisplay']);
   assert.equal(taskPriorityRank('high'), 0);

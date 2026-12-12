@@ -1,3 +1,5 @@
+import { resetWeekly } from './reset-weekly.js';
+
 function getBangkokCalendar(now = new Date()) {
   const bangkok = new Date(now.getTime() + 7 * 3600 * 1000);
   return {
@@ -98,49 +100,31 @@ export default async function handler(req, res) {
 
   const envState = { supabaseUrl: !!SUPABASE_URL, supabaseKey: !!SUPABASE_KEY, bot: !!BOT_TOKEN, dad: !!CHAT_DAD, mum: !!CHAT_MUM };
   if (!SUPABASE_URL || !SUPABASE_KEY || !BOT_TOKEN) {
-    return res.status(200).json({ skipped: true, reason: 'missing env vars', env: envState });
+    return res.status(500).json({ success: false, sent: 0, skipped: true, reason: 'missing env vars', env: envState });
   }
 
   try {
-    // ── Weekly recurring reset ──────────────────────────────────────────────
-    // On Monday morning (Bangkok), un-complete every repeat='weekly' task so it
-    // reappears for the new week, and advance its due_date to this week's weekday.
-    // Piggybacks on the existing morning cron (no extra workflow/cron needed).
-    try {
-      const bkkNow = getBangkokCalendar();
-      const bkkDow = bkkNow.dow;                                 // 0=Sun..6=Sat (Bangkok)
-      const mp0 = (req.query && req.query.mode) ? String(req.query.mode) : '';
-      const morning0 = mp0 === 'morning' ? true
-                     : mp0 === 'evening' ? false
-                     : (new Date().getUTCHours() === 22);
-      if (bkkDow === 1 && morning0) {                            // Monday morning
-        const wr = await fetch(
-          `${SUPABASE_URL}/rest/v1/tasks?repeat=eq.weekly&select=id,repeat_dow`,
-          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
-        );
-        if (wr.ok) {
-          const wk = await wr.json();
-          const t0 = Date.UTC(bkkNow.year, bkkNow.month, bkkNow.day);
-          for (const t of wk) {
-            const patch = { is_done: false };
-            if (Number.isInteger(t.repeat_dow)) {
-              const delta = ((t.repeat_dow - bkkDow) % 7 + 7) % 7;
-              patch.due_date = new Date(t0 + delta * 86400000).toISOString().slice(0, 10);
-            }
-            await fetch(
-              `${SUPABASE_URL}/rest/v1/tasks?id=eq.${encodeURIComponent(t.id)}`,
-              { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(patch) }
-            );
-          }
-        }
-      }
-    } catch (e) { /* reset is non-fatal; continue to the summary */ }
+    const now      = new Date();
+    const utcHour   = now.getUTCHours();
+    const bkkNow    = getBangkokCalendar(now);
+    const today     = new Date(Date.UTC(bkkNow.year, bkkNow.month, bkkNow.day)); // Bangkok midnight for task/exam dates
+    // 22:30 UTC = 05:30 Bangkok (morning), 14:00 UTC = 21:00 Bangkok (evening)
+    // Explicit override via ?mode=morning|evening (used by GitHub Actions cron, immune to scheduling delay)
+    const modeParam = (req.query && req.query.mode) ? String(req.query.mode) : '';
+    const isMorning = modeParam === 'morning' ? true
+                  : modeParam === 'evening' ? false
+                  : utcHour === 22;
+
+    if (bkkNow.dow === 1 && isMorning) {
+      await resetWeekly(SUPABASE_URL, SUPABASE_KEY, now);
+    }
 
     // Fetch incomplete tasks from Supabase
     const r = await fetch(
       `${SUPABASE_URL}/rest/v1/tasks?is_done=eq.false&select=*&order=created_at.desc`,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }}
     );
+    if (!r.ok) throw new Error('Task read failed');
     const tasks = await r.json();
 
     // Fetch exams for countdown
@@ -148,18 +132,8 @@ export default async function handler(req, res) {
       `${SUPABASE_URL}/rest/v1/exams?select=*&order=exam_date.asc`,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }}
     );
+    if (!re.ok) throw new Error('Exam read failed');
     const exams = await re.json();
-
-    const now      = new Date();
-    const utcHour   = now.getUTCHours();
-    const bkkNow    = getBangkokCalendar(now);
-    const today     = new Date(Date.UTC(bkkNow.year, bkkNow.month, bkkNow.day)); // Bangkok midnight for task/exam dates
-    // 22:30 UTC = 05:30 Bangkok (morning), 14:00 UTC = 21:00 Bangkok (evening)
-    // Explicit override via ?mode=morning|evening (used by GitHub Actions cron, immune to scheduling delay)
-  const modeParam = (req.query && req.query.mode) ? String(req.query.mode) : '';
-  const isMorning = modeParam === 'morning' ? true
-                  : modeParam === 'evening' ? false
-                  : utcHour === 22;
 
     // Morning shows TODAY, evening shows TOMORROW
     const target   = new Date(today);
@@ -218,24 +192,38 @@ export default async function handler(req, res) {
     msg += examMsg;
 
     // Send to both parents via Telegram
-    const chats = [CHAT_DAD, CHAT_MUM].filter(Boolean);
-    const results = await Promise.all(chats.map(chatId =>
-      fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: msg,
-          parse_mode: 'Markdown'
-        })
-      }).then(r => r.json())
-    ));
-
-    return res.status(200).json({ success: true, sent: chats.length, results });
-
-  } catch (err) {
-    console.error('Notify error:', err);
-    return res.status(200).json({ ok: false, error: String(err && err.message || err) });
+    const chats = [...new Set([CHAT_DAD, CHAT_MUM].filter(Boolean))];
+    if (!chats.length) return res.status(500).json({ success: false, sent: 0 });
+    async function send(chatId) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text: msg, parse_mode: 'Markdown' }),
+          });
+          const ack = await response.json();
+          if (response.ok && ack.ok === true) return true;
+          // Only an explicit transient rejection is safe to replay.
+          if (attempt || ack.ok !== false) return false;
+          if (ack.error_code === 429) {
+            const delay = ack.parameters?.retry_after;
+            if (!Number.isInteger(delay) || delay < 0 || delay > 3) return false;
+            await new Promise(resolve => setTimeout(resolve, delay * 1000));
+          } else if (!(ack.error_code >= 500 && ack.error_code < 600)) return false;
+        } catch {
+          // Missing acknowledgement: Telegram may already have delivered it.
+          return false;
+        }
+      }
+      return false;
+    }
+    const results = await Promise.all(chats.map(send));
+    const sent = results.filter(Boolean).length;
+    const success = sent === chats.length;
+    return res.status(success ? 200 : 502).json({ success, sent, failed: chats.length - sent });
+  } catch {
+    return res.status(502).json({ success: false, sent: 0, error: 'Notification preparation failed' });
   }
 }
 
