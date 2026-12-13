@@ -1010,6 +1010,29 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .quiet-task-row .task-title{font-size:.9rem}
   .task-menu{width:min(220px,calc(100vw - 24px))}
 }
+/* Ultrawide in-car displays: keep the standard phone and desktop layouts intact. */
+@media (min-width: 1024px) and (min-aspect-ratio: 5/2) {
+  html{font-size:clamp(18px,min(1.18vw,4.2vh),36px)}
+  #app,.bottom-nav{max-width:none;width:100%}
+  #app .header{display:flex;align-items:center;gap:3vw;padding:1.4vh 2vw}
+  .header-top,.stats-strip{flex:1;min-width:0;margin:0}
+  .stat-pill{padding:.2rem}
+  #app .content{min-height:0;padding:2vh 2vw 5rem}
+  #tab-hw.active{display:grid;grid-template-columns:32% minmax(0,1fr);column-gap:2vw;align-items:start}
+  #tab-hw>*{grid-column:1;min-width:0}
+  #tab-hw #hw-list{grid-column:2;grid-row:1 / span 10;padding-right:3rem}
+  #tab-hw .filter-row{flex-wrap:wrap;overflow:visible}
+  .quiet-task-row .check,.task-menu-btn,.task-clip{width:1.65rem;height:1.65rem;min-width:1.65rem}
+  #hw-list .quiet-task-row{align-items:center;gap:.65rem;padding:.55rem 0!important}
+  .bottom-nav{padding:.25rem 0}
+  .nav-btn{min-height:2.5rem;font-size:.8rem}
+  #app .fab,body .fab{right:1vw;bottom:3.6rem;width:2.4rem;height:2.4rem}
+  .fab-menu{max-width:32rem;max-height:95vh;overflow-y:auto}
+  #tab-hw .search-input{padding-left:2.5rem}
+  #tab-hw .rightnow-banner,#tab-hw .rightnow-task{font-size:.9rem}
+  #tab-hw.active{align-content:start;grid-template-rows:repeat(8,max-content) 1fr}
+  #tab-hw #hw-list{grid-row:1 / -1}
+}
 </style>
 </head>
 <body>
