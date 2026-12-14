@@ -59,6 +59,17 @@ test('mobile add sheet overlays bottom navigation and scrolls to the submit butt
   assert.match(SOURCE, /class="fab-add-btn" onclick="fabAddTask\(\)"/);
 });
 
+test('tasks due today stay together ahead of later high-priority tasks', () => {
+  const { sortTasksForDisplay } = loadFunctions(['taskPriorityRank', 'sortTasksForDisplay']);
+  const today = fixtures[1];
+  const items = [fixtures[0], today, { ...today, id: 'todayHigh', priority: 'high' },
+    { ...today, id: 'tomorrow', due_date: '2026-09-21' },
+    { ...fixtures[3], priority: 'high' }, fixtures[5],
+    { ...today, id: 'overdue', due_date: '2026-09-19' }];
+  assert.deepEqual(Array.from(sortTasksForDisplay(items, now), t => t.id),
+    ['overdue', 'todayHigh', 'today', 'tomorrow', 'high', 'nodate', 'done']);
+});
+
 test('priority rank keeps high priority ahead of medium and low', () => {
   const { taskPriorityRank, sortTasksForDisplay } = loadFunctions(['taskPriorityRank', 'sortTasksForDisplay']);
   assert.equal(taskPriorityRank('high'), 0);

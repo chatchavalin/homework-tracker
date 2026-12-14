@@ -66,6 +66,8 @@ input,textarea,select{font-family:inherit}
 /* Stats */
 .stats-strip{display:flex;gap:6px;margin-top:12px}
 .stat-pill{flex:1;background:rgba(255,255,255,0.12);border-radius:8px;padding:7px 6px;text-align:center;cursor:pointer;transition:background 0.15s,transform 0.1s}
+button.stat-pill{font:inherit;color:inherit;border:none;-webkit-appearance:none;appearance:none}
+.stat-pill:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .stat-pill:hover{background:rgba(255,255,255,0.2)}
 .stat-pill:active{transform:scale(0.95)}
 .stat-pill .n{font-size:1.2rem;font-weight:800;line-height:1}
@@ -1070,10 +1072,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       </div>
     </div>
     <div class="stats-strip">
-      <div class="stat-pill urgent"  onclick="statPillClick('urgent')" title="Show urgent"><div class="n" id="s-urgent">0</div><div class="l" id="sl-urgent">ด่วน</div></div>
-      <div class="stat-pill pending" onclick="statPillClick('pending')" title="Show pending"><div class="n" id="s-pending">0</div><div class="l" id="sl-pending">ค้างอยู่</div></div>
-      <div class="stat-pill done"    onclick="statPillClick('done')" title="Show done"><div class="n" id="s-done">0</div><div class="l" id="sl-done">เสร็จ</div></div>
-      <div class="stat-pill"         onclick="statPillClick('all')" title="Show all" style="background:rgba(255,255,255,0.1)"><div class="n" id="s-total" style="color:white">0</div><div class="l" id="sl-total">ทั้งหมด</div></div>
+      <button type="button" class="stat-pill urgent"  onclick="statPillClick('urgent')" title="Show urgent"><div class="n" id="s-urgent">0</div><div class="l" id="sl-urgent">ด่วน</div></button>
+      <button type="button" class="stat-pill pending" onclick="statPillClick('pending')" title="Show pending"><div class="n" id="s-pending">0</div><div class="l" id="sl-pending">ค้างอยู่</div></button>
+      <button type="button" class="stat-pill done"    onclick="statPillClick('done')" title="Show done"><div class="n" id="s-done">0</div><div class="l" id="sl-done">เสร็จ</div></button>
+      <button type="button" class="stat-pill"         onclick="statPillClick('all')" title="Show all" style="background:rgba(255,255,255,0.1)"><div class="n" id="s-total" style="color:white">0</div><div class="l" id="sl-total">ทั้งหมด</div></button>
     </div>
   </div>
   <div class="sync-bar" id="sync-bar"></div>
@@ -1166,7 +1168,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <div class="sec-label">✏️ เพิ่มด้วยตนเอง</div>
       <div class="manual-form">
         <div class="form-row">
-          <label class="form-label">ชื่องาน</label>
+          <label class="form-label" for="f-title">ชื่องาน</label>
           <input class="form-input" id="f-title" placeholder="เช่น ทำแบบฝึกหัดคณิตฯ หน้า 20-21" oninput="syncManualTypeFromTitle(this.value)">
         </div>
         <div class="form-row">
@@ -1181,7 +1183,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           <button class="repeat-pill" id="btn-repeat-weekly" onclick="toggleRepeatWeekly(this)">🔁 ทุกสัปดาห์ / Every week</button>
         </div>
         <div class="form-row mt-2">
-          <label class="form-label">วันส่ง</label>
+          <label class="form-label" for="f-due">วันส่ง</label>
           <input class="form-input" id="f-due" type="date">
         </div>
         <button class="submit-btn" id="add-btn" onclick="addManual()">
@@ -1197,11 +1199,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <div class="new-exam-form">
         <div class="new-exam-title">+ สร้างการสอบใหม่</div>
         <div class="form-row">
-          <label class="form-label">ชื่อการสอบ</label>
+          <label class="form-label" for="exam-name-inp">ชื่อการสอบ</label>
           <input class="form-input" id="exam-name-inp" placeholder="เช่น สอบเข้า ม.1 Triam Udom">
         </div>
         <div class="form-row">
-          <label class="form-label">วันสอบ</label>
+          <label class="form-label" for="exam-date-inp">วันสอบ</label>
           <input class="form-input" id="exam-date-inp" type="date">
         </div>
         <button class="submit-btn" onclick="addExam()">+ สร้าง</button>
@@ -1232,7 +1234,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           </div>
         </div>
         <div class="form-row">
-          <label class="form-label">ชื่อ</label>
+          <label class="form-label" for="ev-name">ชื่อ</label>
           <input class="form-input" id="ev-name" placeholder="เช่น วันสงกรานต์, วันปิดเทอม...">
         </div>
         <div class="form-row">
@@ -1257,11 +1259,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         </div>
         <div class="form-row-2" id="date-range-row">
           <div class="form-row" style="margin-bottom:0">
-            <label class="form-label">วันเริ่ม</label>
+            <label class="form-label" for="ev-start">วันเริ่ม</label>
             <input class="form-input" id="ev-start" type="date">
           </div>
           <div class="form-row" style="margin-bottom:0">
-            <label class="form-label">วันสิ้นสุด</label>
+            <label class="form-label" for="ev-end">วันสิ้นสุด</label>
             <input class="form-input" id="ev-end" type="date">
           </div>
         </div>
@@ -1276,7 +1278,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
       <!-- Quick note writer -->
       <div class="settings-card" style="margin-bottom:12px">
-        <textarea id="quick-note-input" rows="3"
+        <textarea id="quick-note-input" rows="3" aria-label="จดโน้ต / Quick note"
           style="width:100%;border:1.5px solid #c4b5fd;border-radius:10px;padding:10px;font-family:inherit;font-size:0.95rem;resize:vertical;outline:none;color:#1e1b4b;background:#faf5ff"
           placeholder="จดโน้ตที่นี่... / Write a note here..."></textarea>
         <button onclick="saveQuickNote()"
@@ -1911,6 +1913,7 @@ function safeWrite(key, value) {
     return false;
   }
 }
+let storageWriteFailed = false;
 
 function belongsToKid(record, kidId) {
   return record && (record.kid_id === kidId || (!record.kid_id && kidId === 'ryuji'));
@@ -1927,8 +1930,10 @@ function getPendingMutations() {
 }
 
 function savePendingMutations(items) {
-  safeWrite('ht_pending_mutations', items);
+  const persisted = safeWrite('ht_pending_mutations', items);
+  storageWriteFailed = !persisted;
   updateSyncStatusUI();
+  return persisted;
 }
 
 function parsedItemKey(item) {
@@ -1988,7 +1993,12 @@ function queueMutation(table, op, payload, entityId, previous) {
   };
   const pending = getPendingMutations();
   pending.push(item);
-  savePendingMutations(pending);
+  item.persisted = savePendingMutations(pending);
+  if (!item.persisted) {
+    toast(currentLang === 'en'
+      ? '⚠️ NOT saved — storage is full. Copy your text before closing.'
+      : '⚠️ บันทึกไม่สำเร็จ — พื้นที่เต็ม กรุณาคัดลอกข้อความไว้ก่อนปิด');
+  }
   renderAll();
   return item;
 }
@@ -1996,9 +2006,19 @@ function queueMutation(table, op, payload, entityId, previous) {
 function updateSyncStatusUI() {
   const pending = getPendingMutations();
   const pendingCount = pending.filter(item => item.status === 'pending').length;
-  const failedCount = pending.filter(item => item.status === 'failed').length;
+  const failedCount = pending.filter(item => item.status === 'failed' || item.status === 'conflict').length;
   const detail = document.getElementById('sync-detail');
   const isEn = currentLang === 'en';
+  if (storageWriteFailed) {
+    if (detail) {
+      detail.textContent = isEn
+        ? 'NOT saved — local storage full or unavailable'
+        : 'บันทึกไม่สำเร็จ — พื้นที่เก็บข้อมูลเต็มหรือใช้ไม่ได้';
+      detail.className = 'sync-detail failed';
+    }
+    updateOfflineChip();
+    return;
+  }
   if (detail) {
     detail.textContent = failedCount
       ? (isEn ? `${failedCount} sync failure(s) — retry` : `ซิงค์ล้มเหลว ${failedCount} รายการ — ลองใหม่`)
@@ -2017,8 +2037,8 @@ function replayPendingMutations() {
 }
 
 async function replayPendingBatch() {
-  if (USE_LOCAL || !sb) return { sent: 0, failed: 0 };
-  const blocked = new Set(), completed = new Set(), errors = new Map();
+  if (USE_LOCAL || !sb) return { sent: 0, failed: 0, conflicts: 0 };
+  const blocked = new Set(), completed = new Set(), errors = new Map(), conflicts = new Map();
   let sent = 0;
   for (const item of getPendingMutations()) {
     if (item.status === 'done') { completed.add(item.op_id); continue; }
@@ -2027,10 +2047,20 @@ async function replayPendingBatch() {
     try {
       let result;
       if (item.op === 'insert') result = await sb.from(item.table).insert(item.payload);
-      else if (item.op === 'update') result = await sb.from(item.table).update(item.payload).eq('id', item.entity_id);
-      else if (item.op === 'delete') result = await sb.from(item.table).delete().eq('id', item.entity_id);
+      else if (item.op === 'update') result = await sb.from(item.table).update(item.payload).eq('id', item.entity_id).select('id');
+      else if (item.op === 'delete') result = await sb.from(item.table).delete().eq('id', item.entity_id).select('id');
       else throw new Error('unknown mutation');
       if (result?.error) throw result.error;
+      if (item.op !== 'insert') {
+        // Zero affected rows means the record vanished or is no longer permitted.
+        // Never treat that as a successful sync — leave it for manual reconciliation.
+        const rows = Array.isArray(result?.data) ? result.data : null;
+        if (!rows || rows.length === 0) {
+          conflicts.set(item.op_id, 'record not found or no longer editable');
+          blocked.add(key);
+          continue;
+        }
+      }
       completed.add(item.op_id); sent++;
     } catch (error) {
       errors.set(item.op_id, error?.message || 'sync failed');
@@ -2040,8 +2070,11 @@ async function replayPendingBatch() {
   // Reconcile only attempted operations; edits queued during network waits stay in order.
   const remaining = getPendingMutations().filter(item => !completed.has(item.op_id));
   savePendingMutations(remaining.map(item => errors.has(item.op_id)
-    ? { ...item, status: 'failed', error: errors.get(item.op_id) } : item));
-  return { sent, failed: errors.size };
+    ? { ...item, status: 'failed', error: errors.get(item.op_id) }
+    : conflicts.has(item.op_id)
+      ? { ...item, status: 'conflict', error: conflicts.get(item.op_id) }
+      : item));
+  return { sent, failed: errors.size, conflicts: conflicts.size };
 }
 
 function loadFromLocal() {
@@ -2191,19 +2224,38 @@ async function loadAll(requestKid = currentKid, requestGeneration = ++loadGenera
    REAL-TIME SUBSCRIPTIONS
 ═══════════════════════════════════════ */
 function setupRealtime() {
+  const REFRESH_DELAY_MS = 250;
+  const timers = {};
+  const versions = {};
+  const loaders = {
+    tasks: () => sb.from('tasks').select('*').order('created_at', { ascending: false }),
+    exams: () => sb.from('exams').select('*').order('created_at', { ascending: true }),
+    exam_topics: () => sb.from('exam_topics').select('*').order('sort_order', { ascending: true })
+  };
+  const apply = {
+    tasks: r => { STATE.allTasks = r.data || []; applyPendingOverlay(); saveLocal(); renderAll(); },
+    exams: r => { STATE.exams = (r.data || []).filter(e => e.kid_id === currentKid || (!e.kid_id && currentKid === 'miki')); applyPendingOverlay(); saveLocal(); renderExams(); },
+    exam_topics: r => { STATE.topics = r.data; applyPendingOverlay(); saveLocal(); renderExams(); }
+  };
+  async function refresh(table, version) {
+    const r = await loaders[table]();
+    // Ignore stale responses so an older snapshot cannot overwrite a newer one.
+    if (versions[table] !== version) return;
+    if (!r || r.error) return;
+    apply[table](r);
+  }
+  function schedule(table) {
+    clearTimeout(timers[table]);
+    timers[table] = setTimeout(() => {
+      const version = (versions[table] || 0) + 1;
+      versions[table] = version;
+      refresh(table, version);
+    }, REFRESH_DELAY_MS);
+  }
   sb.channel('homework-changes')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, async () => {
-      const r = await sb.from('tasks').select('*').order('created_at', { ascending: false });
-      if (!r.error) { STATE.allTasks = r.data || []; applyPendingOverlay(); saveLocal(); renderAll(); }
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'exams' }, async () => {
-      const r = await sb.from('exams').select('*').order('created_at', { ascending: true });
-      if (!r.error) { STATE.exams = (r.data||[]).filter(e => e.kid_id === currentKid || (!e.kid_id && currentKid === 'miki')); applyPendingOverlay(); saveLocal(); renderExams(); }
-    })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_topics' }, async () => {
-      const r = await sb.from('exam_topics').select('*').order('sort_order', { ascending: true });
-      if (!r.error) { STATE.topics = r.data; applyPendingOverlay(); saveLocal(); renderExams(); }
-    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => schedule('tasks'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'exams' }, () => schedule('exams'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_topics' }, () => schedule('exam_topics'))
     .subscribe();
 }
 
@@ -2289,9 +2341,10 @@ function sortTasksForDisplay(tasks, asOf = new Date()) {
   };
   return [...(tasks || [])].sort((a, b) => {
     if (!!a.is_done !== !!b.is_done) return a.is_done ? 1 : -1;
+    const due = dueDistance(a) - dueDistance(b);
+    if (!a.is_done && due) return due;
     const priority = taskPriorityRank(a.priority) - taskPriorityRank(b.priority);
     if (priority) return priority;
-    const due = dueDistance(a) - dueDistance(b);
     if (due) return due;
     return String(a.id || '').localeCompare(String(b.id || ''));
   });
@@ -3096,6 +3149,9 @@ async function toggleTopic(topicId, examId, newVal) {
    AI IMAGE PARSE
 ═══════════════════════════════════════ */
 let pendingImages = []; // [{b64, name, id}]
+// Fallback path (browser could not decode/resize the image) must stay bounded before
+// it reaches the Gemini request, otherwise a huge capture bypasses the 1200px resize.
+const MAX_FALLBACK_BYTES = 4 * 1024 * 1024;
 let parseAbortController = null;
 let parseFailedIndexes = [];
 let parseCancelled = false;
@@ -3168,7 +3224,15 @@ function handleImgs(input) {
     r.onload = e => {
       const img = new Image();
       const addFallback = () => {
-        pendingImages.push({ id: uid(), b64: e.target.result.split(',')[1], name: file.name });
+        const raw = (e.target.result || '').split(',')[1] || '';
+        const bytes = Math.floor(raw.length * 3 / 4);
+        if (bytes > MAX_FALLBACK_BYTES) {
+          toast(currentLang === 'en'
+            ? '⚠️ Photo is too large to send. Please retake it at a smaller size.'
+            : '⚠️ รูปใหญ่เกินไป กรุณาถ่ายใหม่ให้เล็กลง');
+          return;
+        }
+        pendingImages.push({ id: uid(), b64: raw, name: file.name });
         renderPendingThumbs();
       };
       img.onload = () => {
@@ -5343,9 +5407,9 @@ function openAssessmentItem(id, source) {
   document.getElementById('assessment-popup-title').textContent = '✏️ Edit exam / quiz';
   document.getElementById('assessment-popup-sub').textContent = 'แก้ไขชื่อหรือวันสอบ แล้วกดบันทึก';
   document.getElementById('assessment-popup-list').innerHTML = `<div class="assessment-edit-form">
-    <label class="form-label">ชื่อการสอบ / Quiz</label>
+    <label class="form-label" for="assessment-edit-name">ชื่อการสอบ / Quiz</label>
     <input class="form-input" id="assessment-edit-name" value="${escHtml(exam.name)}">
-    <label class="form-label">วันสอบ</label>
+    <label class="form-label" for="assessment-edit-date">วันสอบ</label>
     <input class="form-input" id="assessment-edit-date" type="date" value="${exam.exam_date || ''}">
   </div>`;
   const action = document.getElementById('assessment-popup-action');
