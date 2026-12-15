@@ -1316,7 +1316,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
           📨 Dad และ Mum ได้รับสรุปการบ้านทุกคืน 21:00 น. อัตโนมัติ<br>
           ทำงานแม้ปิดแอป — ส่งจาก server
         </div>
-        <button class="settings-btn success" onclick="testTelegram()" id="settings-test-btn">📨 ทดสอบส่งข้อความตอนนี้</button>
+        <button class="settings-btn success" id="settings-test-btn" disabled title="Available only through the protected scheduler">📨 ทดสอบส่งข้อความไม่ได้ (ใช้ระบบตั้งเวลา)</button>
       </div>
 
       <!-- AI Key (Gemini) -->
@@ -2003,6 +2003,23 @@ function queueMutation(table, op, payload, entityId, previous) {
   return item;
 }
 
+// Persist a whole logical batch in one storage write, never a partial queue.
+function queueMutationBatch(mutations) {
+  const pending = getPendingMutations();
+  const items = mutations.map(({ table, op, payload, entityId, previous }) => ({
+    op_id: uid(), table, op, entity_id: entityId || payload?.id || null,
+    payload: payload || {}, previous: previous || null, kid_id: currentKid,
+    status: 'pending', created_at: new Date().toISOString()
+  }));
+  if (!items.length) return true;
+  const persisted = savePendingMutations([...pending, ...items]);
+  if (!persisted) toast(currentLang === 'en'
+    ? '⚠️ NOT saved — storage is full. Copy your text before closing.'
+    : '⚠️ บันทึกไม่สำเร็จ — พื้นที่เต็ม กรุณาคัดลอกข้อความไว้ก่อนปิด');
+  renderAll();
+  return persisted;
+}
+
 function updateSyncStatusUI() {
   const pending = getPendingMutations();
   const pendingCount = pending.filter(item => item.status === 'pending').length;
@@ -2652,7 +2669,11 @@ document.addEventListener('click', event => {
   if (!event.target.closest('.task-row-actions')) closeTaskMenus();
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeTaskMenus();
+  if (event.key === 'Escape') {
+    const openActions = [...document.querySelectorAll('.task-row-actions.is-open')];
+    closeTaskMenus();
+    openActions[0]?.querySelector('.task-menu-btn')?.focus();
+  }
 });
 window.addEventListener('resize', closeTaskMenus);
 
@@ -2920,12 +2941,16 @@ async function toggleTaskConfirmed(id) {
   if (newVal) checkCelebration();
   const updatePayload = { is_done: newVal, done_at: task.done_at || null };
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'update', updatePayload, id, previous).persisted) {
+      Object.assign(task, previous); undoStack = null; hideUndoToast(); renderAll(); return;
+    }
     saveLocal();
-    queueMutation('tasks', 'update', updatePayload, id, previous);
   } else {
     const { error } = await sb.from('tasks').update(updatePayload).eq('id', id);
     if (error) {
-      queueMutation('tasks', 'update', updatePayload, id, previous);
+      if (!queueMutation('tasks', 'update', updatePayload, id, previous).persisted) {
+        Object.assign(task, previous); undoStack = null; hideUndoToast(); renderAll(); return;
+      }
       toast('⚠️ บันทึกไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
       return;
     }
@@ -2940,14 +2965,14 @@ async function deleteTask(id) {
   if (!task) return;
   STATE.tasks = STATE.tasks.filter(x=>x.id!==id); renderAll();
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'delete', {}, id, task).persisted) { STATE.tasks.unshift(task); renderAll(); return; }
     saveLocal();
-    queueMutation('tasks', 'delete', {}, id, task);
     toast('🗑 ลบงานแล้ว — รอซิงค์');
     return;
   }
   const { error } = await sb.from('tasks').delete().eq('id', id);
   if (error) {
-    queueMutation('tasks', 'delete', {}, id, task);
+    if (!queueMutation('tasks', 'delete', {}, id, task).persisted) { STATE.tasks.unshift(task); renderAll(); return; }
     toast('⚠️ ลบไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
     return;
   }
@@ -2968,14 +2993,18 @@ async function duplicateTask(id) {
   renderAll();
   attachSwipeListeners();
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'insert', duplicate, duplicate.id).persisted) {
+      STATE.tasks = STATE.tasks.filter(t => t.id !== duplicate.id); renderAll(); return null;
+    }
     saveLocal();
-    queueMutation('tasks', 'insert', duplicate, duplicate.id);
     toast(currentLang === 'en' ? '📋 Task duplicated' : '📋 ทำสำเนางานแล้ว');
     return duplicate;
   }
   const { error } = await sb.from('tasks').insert(duplicate);
   if (error) {
-    queueMutation('tasks', 'insert', duplicate, duplicate.id);
+    if (!queueMutation('tasks', 'insert', duplicate, duplicate.id).persisted) {
+      STATE.tasks = STATE.tasks.filter(t => t.id !== duplicate.id); renderAll(); return null;
+    }
     toast(currentLang === 'en' ? '⚠️ Duplicate saved — will sync later' : '⚠️ ทำสำเนาไว้แล้ว — จะซิงค์ภายหลัง');
     return duplicate;
   }
@@ -3041,15 +3070,19 @@ async function addManual() {
   };
   STATE.tasks.unshift(task); renderAll();
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'insert', task, task.id).persisted) {
+      STATE.tasks = STATE.tasks.filter(t => t.id !== task.id); renderAll(); return;
+    }
     saveLocal();
-    queueMutation('tasks', 'insert', task, task.id);
   } else {
     setBtnLoading('add-btn','add-btn-txt','add-spinner', true);
-    const { error } = await sb.from('tasks').insert(task);
+    let error;
+    try { ({ error } = await sb.from('tasks').insert(task)); } catch (e) { error = e; }
     setBtnLoading('add-btn','add-btn-txt','add-spinner', false);
     if (error) {
-      queueMutation('tasks', 'insert', task, task.id);
-      toast('⚠️ เพิ่มงานไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
+      if (!queueMutation('tasks', 'insert', task, task.id).persisted) {
+        STATE.tasks = STATE.tasks.filter(t => t.id !== task.id); renderAll(); return;
+      }
     }
   }
   document.getElementById('f-title').value  = '';
@@ -3072,13 +3105,17 @@ async function addExam() {
   const exam = { id: uid(), kid_id: currentKid, name, exam_date: date, created_at: new Date().toISOString() };
   STATE.exams.push(exam); renderExams();
   if (USE_LOCAL) {
+    if (!queueMutation('exams', 'insert', exam, exam.id).persisted) {
+      STATE.exams = STATE.exams.filter(e => e.id !== exam.id); renderExams(); return;
+    }
     saveLocal();
-    queueMutation('exams', 'insert', exam, exam.id);
   } else {
-    const { error } = await sb.from('exams').insert(exam);
+    let error;
+    try { ({ error } = await sb.from('exams').insert(exam)); } catch (e) { error = e; }
     if (error) {
-      queueMutation('exams', 'insert', exam, exam.id);
-      toast('⚠️ สร้างรายการสอบไว้แล้ว — จะซิงค์ใหม่');
+      if (!queueMutation('exams', 'insert', exam, exam.id).persisted) {
+        STATE.exams = STATE.exams.filter(e => e.id !== exam.id); renderExams(); return;
+      }
     }
   }
   document.getElementById('exam-name-inp').value = '';
@@ -3094,15 +3131,16 @@ async function deleteExam(id) {
   STATE.topics = STATE.topics.filter(t=>t.exam_id!==id);
   renderExams();
   if (USE_LOCAL) {
+    const changes = [{ table: 'exams', op: 'delete', payload: {}, entityId: id, previous: exam },
+      ...prevT.filter(t => t.exam_id === id).map(t => ({ table: 'exam_topics', op: 'delete', payload: {}, entityId: t.id, previous: t }))];
+    if (!queueMutationBatch(changes)) { STATE.exams.push(exam); STATE.topics = prevT; renderExams(); return; }
     saveLocal();
-    queueMutation('exams', 'delete', {}, id, exam);
-    prevT.filter(t => t.exam_id === id).forEach(t => queueMutation('exam_topics', 'delete', {}, t.id, t));
     toast('🗑 ลบรายการสอบแล้ว — รอซิงค์');
     return;
   }
   const { error } = await sb.from('exams').delete().eq('id', id);
   if (error) {
-    queueMutation('exams', 'delete', {}, id, exam);
+    if (!queueMutation('exams', 'delete', {}, id, exam).persisted) { STATE.exams.push(exam); STATE.topics = prevT; renderExams(); return; }
     toast('⚠️ ลบรายการสอบไว้แล้ว — จะซิงค์ใหม่');
   } else toast('🗑 ลบรายการสอบแล้ว');
 }
@@ -3114,18 +3152,18 @@ async function addTopic(examId) {
     id: uid(), exam_id: examId, topic_name: name,
     is_done: false, sort_order: STATE.topics.filter(t=>t.exam_id===examId).length
   };
-  STATE.topics.push(topic); renderExams();
+  STATE.topics.push(topic);
   if (USE_LOCAL) {
-    saveLocal(); inp.value = '';
-    queueMutation('exam_topics', 'insert', topic, topic.id);
+    if (!queueMutation('exam_topics', 'insert', topic, topic.id).persisted) { STATE.topics = STATE.topics.filter(t => t.id !== topic.id); renderExams(); const draft = document.getElementById('tp-' + examId); if (draft) draft.value = name; return; }
+    saveLocal(); inp.value = ''; renderExams();
     return;
   }
   const { error } = await sb.from('exam_topics').insert(topic);
   if (error) {
-    queueMutation('exam_topics', 'insert', topic, topic.id);
+    if (!queueMutation('exam_topics', 'insert', topic, topic.id).persisted) { STATE.topics = STATE.topics.filter(t => t.id !== topic.id); renderExams(); const draft = document.getElementById('tp-' + examId); if (draft) draft.value = name; return; }
     toast('⚠️ เพิ่มหัวข้อไว้แล้ว — จะซิงค์ใหม่');
   }
-  inp.value = '';
+  inp.value = ''; renderExams();
 }
 
 async function toggleTopic(topicId, examId, newVal) {
@@ -3134,13 +3172,13 @@ async function toggleTopic(topicId, examId, newVal) {
   tp.is_done = newVal; renderExams();
   const payload = { is_done: newVal };
   if (USE_LOCAL) {
+    if (!queueMutation('exam_topics', 'update', payload, topicId, previous).persisted) { Object.assign(tp, previous); renderExams(); return; }
     saveLocal();
-    queueMutation('exam_topics', 'update', payload, topicId, previous);
     return;
   }
   const { error } = await sb.from('exam_topics').update(payload).eq('id', topicId);
   if (error) {
-    queueMutation('exam_topics', 'update', payload, topicId, previous);
+    if (!queueMutation('exam_topics', 'update', payload, topicId, previous).persisted) { Object.assign(tp, previous); renderExams(); return; }
     toast('⚠️ หัวข้อถูกบันทึกไว้ — จะซิงค์ใหม่');
   }
 }
@@ -3260,6 +3298,36 @@ function handleImgs(input) {
   input.value = '';
 }
 
+function recoverPhotoDeadline(item, today = new Date()) {
+  if (!item || item.record_type !== 'task' || item.due_date || item.date) return item;
+  const text = [item.original_text, item.parsed_title].filter(Boolean).join('\n');
+  if (!/\b(?:quiz|test|exam|examination|due|submit|deadline)\b|สอบ|กำหนดส่ง/i.test(text)) return item;
+  const dates = new Set();
+  const pattern = /(?:\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*[.,]?\s*|\b)(\d{1,2})(?:st|nd|rd|th)?\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?(?:[ ,]+(\d{4}|\d{2})\b)?/gi;
+  for (const [, weekday, day, name, year] of text.matchAll(pattern)) {
+    const month = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(name.slice(0,3).toLowerCase());
+    const explicitYear = Boolean(year);
+    const baseYear = today.getFullYear();
+    const years = explicitYear ? [Number(year)] : [baseYear - 1, baseYear, baseYear + 1];
+    const candidates = [];
+    for (let y of years) {
+      if (y < 100) y += y >= 50 ? 1957 : 2000;
+      if (y > 2400) y -= 543;
+      const date = new Date(y, month, Number(day), 12);
+      if (date.getMonth() !== month || (weekday && 'sun mon tue wed thu fri sat'.split(' ')[date.getDay()] !== weekday.toLowerCase())) continue;
+      if (!explicitYear) {
+        const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+        const distance = Math.round((date - todayDate) / 86400000);
+        if (Math.abs(distance) > 45) continue;
+      }
+      candidates.push(`${y}-${String(month+1).padStart(2,'0')}-${day.padStart(2,'0')}`);
+    }
+    if (candidates.length === 1) dates.add(candidates[0]);
+    else if (!candidates.length || candidates.length > 1) return item;
+  }
+  return dates.size === 1 ? { ...item, due_date: [...dates][0] } : item;
+}
+
 function extractGeminiItems(data) {
   const candidate = data?.candidates?.[0];
   const raw = candidate?.content?.parts
@@ -3285,7 +3353,7 @@ function extractGeminiItems(data) {
     : parsed && typeof parsed === 'object' && (parsed.original_text || parsed.parsed_title) ? [parsed]
     : [];
   if (!items.length && parsed !== undefined) throw new Error('Gemini returned JSON, but no homework records were found');
-  return items;
+  return items.map(item => recoverPhotoDeadline(item));
 }
 
 function inferCompositeDueDate(text, fallback) {
@@ -3600,6 +3668,10 @@ function showParsedPreview(items) {
 async function confirmParsed() {
   const selected = parsedResults.filter((_,i) => document.getElementById('pi-'+i)?.checked);
   if (!selected.length) { toast('⚠️ กรุณาเลือกอย่างน้อย 1 งาน'); return; }
+  const markSaved = items => items.forEach(item => {
+    const checkbox = document.getElementById('pi-' + parsedResults.indexOf(item));
+    if (checkbox) { checkbox.checked = false; checkbox.disabled = true; }
+  });
 
   // Upload each distinct source photo once, map it to a public URL
   const photoUrlCache = new Map();
@@ -3619,13 +3691,20 @@ async function confirmParsed() {
 
   // Split events, info, tasks
   const autoEvents = selected.filter(r => r.record_type === 'event');
+  const eventCountBefore = USER_EVENTS.length;
   autoEvents.forEach(ev => {
     if (ev.name) {
       USER_EVENTS.push({ id: uid(), name: ev.name, type: ev.type||'event',
         date: ev.date||null, start: ev.start||null, end: ev.end||null });
     }
   });
-  if (autoEvents.length) { saveEvents(); toast(`📅 บันทึก ${autoEvents.length} กิจกรรมอัตโนมัติ`); }
+  if (autoEvents.length) {
+    try { saveEvents(); } catch (e) {
+      USER_EVENTS.splice(eventCountBefore);
+      toast('⚠️ บันทึกไม่สำเร็จ — กรุณาคัดลอกข้อความไว้ก่อนปิด'); return;
+    }
+    markSaved(autoEvents);
+  }
 
   // Save info notes to localStorage (merge multiple text fragments from the SAME photo into ONE note)
   const infoItems = selected.filter(r => r.record_type === 'info');
@@ -3653,9 +3732,9 @@ async function confirmParsed() {
       });
       noteCount++;
     });
-    safeWrite('ht_notes', existing);
+    if (!safeWrite('ht_notes', existing)) return;
     STATE.notes = existing.filter(n => !n.kid_id || n.kid_id === currentKid);
-    toast(`📝 บันทึก ${noteCount} โน้ตแล้ว`);
+    markSaved(infoItems);
   }
 
   const { taskItems, examItems } = splitParsedItemsForSave(selected);
@@ -3695,36 +3774,42 @@ async function confirmParsed() {
   STATE.tasks.unshift(...newTasks);
   STATE.exams.push(...newExams);
   renderAll();
-  if (USE_LOCAL) {
-    saveLocal();
-    newTasks.forEach(task => queueMutation('tasks', 'insert', task, task.id));
-    newExams.forEach(exam => queueMutation('exams', 'insert', exam, exam.id));
-  } else {
-    let taskError = null;
+  let taskError = USE_LOCAL ? new Error('offline') : null;
+  let examError = USE_LOCAL ? new Error('offline') : null;
+  if (!USE_LOCAL) {
     if (newTasks.length) {
-      ({ error: taskError } = await sb.from('tasks').insert(newTasks));
+      try { ({ error: taskError } = await sb.from('tasks').insert(newTasks)); } catch (e) { taskError = e; }
     }
     if (taskError && /image_url/i.test(taskError.message || '')) {
       const stripped = newTasks.map(({ image_url, ...rest }) => rest);
-      ({ error: taskError } = await sb.from('tasks').insert(stripped));
+      try { ({ error: taskError } = await sb.from('tasks').insert(stripped)); } catch (e) { taskError = e; }
       if (!taskError) newTasks.forEach((task, i) => Object.assign(task, stripped[i]));
     }
-    let examError = null;
     if (newExams.length) {
-      ({ error: examError } = await sb.from('exams').insert(newExams));
+      try { ({ error: examError } = await sb.from('exams').insert(newExams)); } catch (e) { examError = e; }
     }
     if (examError && /image_url/i.test(examError.message || '')) {
       const stripped = newExams.map(({ image_url, ...rest }) => rest);
-      ({ error: examError } = await sb.from('exams').insert(stripped));
+      try { ({ error: examError } = await sb.from('exams').insert(stripped)); } catch (e) { examError = e; }
       if (!examError) newExams.forEach((exam, i) => Object.assign(exam, stripped[i]));
     }
-    if (taskError || examError) {
-      saveLocal();
-      if (taskError) newTasks.forEach(task => queueMutation('tasks', 'insert', task, task.id));
-      if (examError) newExams.forEach(exam => queueMutation('exams', 'insert', exam, exam.id));
-      toast('⚠️ บันทึกไว้แล้ว — รายการที่ล้มเหลวจะซิงค์ใหม่เมื่อเชื่อมต่อได้');
-    }
   }
+  if (!taskError) markSaved(taskItems);
+  if (!examError) markSaved(examItems);
+  const mutations = [
+    ...(taskError ? newTasks.map(task => ({ table: 'tasks', op: 'insert', payload: task, entityId: task.id })) : []),
+    ...(examError ? newExams.map(exam => ({ table: 'exams', op: 'insert', payload: exam, entityId: exam.id })) : [])
+  ];
+  if (!queueMutationBatch(mutations)) {
+    const failedTaskIds = new Set(taskError ? newTasks.map(t => t.id) : []);
+    const failedExamIds = new Set(examError ? newExams.map(e => e.id) : []);
+    STATE.tasks = STATE.tasks.filter(t => !failedTaskIds.has(t.id));
+    STATE.exams = STATE.exams.filter(e => !failedExamIds.has(e.id));
+    renderAll();
+    btn.disabled = false; txt.textContent = '💾 บันทึกที่เลือก'; spin.classList.add('hidden');
+    return;
+  }
+  if (mutations.length) saveLocal();
   btn.disabled = false; txt.textContent = '💾 บันทึกที่เลือก'; spin.classList.add('hidden');
   document.getElementById('parsed-preview').classList.remove('visible');
   document.getElementById('img-preview').style.display = 'none';
@@ -4595,7 +4680,7 @@ function applyLang() {
   const sNotifyInfo = document.getElementById('settings-notify-info');
   if (sNotifyInfo) sNotifyInfo.innerHTML = L.notifyInfo;
   const sTestBtn = document.getElementById('settings-test-btn');
-  if (sTestBtn) sTestBtn.textContent = L.testBtn;
+  if (sTestBtn) sTestBtn.textContent = currentLang === 'en' ? '📨 Manual test unavailable' : '📨 ทดสอบส่งข้อความไม่ได้ (ใช้ระบบตั้งเวลา)';
   const sConnTitle = document.getElementById('settings-conn-title');
   if (sConnTitle) sConnTitle.innerHTML = L.connTitle + ' <span id="sb-dot" class="status-dot ok"></span> <span id="sb-status" style="font-size:0.72rem;font-weight:600;color:var(--muted)">' + L.connStatus + '</span>';
   const sConnInfo = document.getElementById('settings-conn-info');
@@ -5046,7 +5131,7 @@ DATE RULES — very important:
 - This is a THAI school notebook with a TABLE layout. The table has columns: วันรับงาน (date received) | รายการ (task description) | วันกำหนดส่ง (due date) | ลงนาม (signature).
 - The DUE DATE is in the RIGHT column "วันกำหนดส่ง" — read the number written in that column on the SAME ROW as the task. Always associate the due date from the right column with the task on the same row.
 - Example: row has "1. Do Math page 81-85" in the middle column and "19/06/26" in the right column → due_date = 2026-06-19.
-- If the right column is blank for a row, due_date = null.
+- If the right column is blank, read the SAME task description for a quiz/test date or deadline. Use that date as due_date, including compact handwriting such as "Math quiz 2 on Wed 23Dec (Book 5 page 33-104)" → 23 December of the relevant school year. Keep the date in original_text. Never borrow a neighboring row's date, received date, page range or holiday. If no clear deadline or assessment date exists, use null.
 - ALL dates use Thai DD/MM convention.
 - "11/07" means 11 July (day=11, month=07) — NEVER interpret as November 7th.
 - "11/07/26" or "11/07/69" = 11 July 2026 (Buddhist year 2569 = 2026 CE).
@@ -5200,7 +5285,13 @@ async function saveEdit() {
   const payload = { parsed_title: task.parsed_title, subject: editSubj, due_date: due, type: nextType, priority: task.priority };
   if (USE_LOCAL) {
     saveLocal();
-    queueMutation('tasks', 'update', payload, editingTaskId, previous);
+    const queued = queueMutation('tasks', 'update', payload, editingTaskId, previous);
+    if (!queued.persisted) {
+      Object.assign(task, previous);
+      saveLocal();
+      renderAll();
+      return;
+    }
   } else {
     const { error } = await sb.from('tasks').update(payload).eq('id', editingTaskId);
     if (error) {
@@ -5429,8 +5520,10 @@ async function saveAssessmentExam() {
   renderAll();
   const payload = { name, exam_date: examDate };
   if (USE_LOCAL) {
+    if (!queueMutation('exams', 'update', payload, exam.id, previous).persisted) {
+      Object.assign(exam, previous); renderAll(); return;
+    }
     saveLocal();
-    queueMutation('exams', 'update', payload, exam.id, previous);
   } else {
     const { error } = await sb.from('exams').update(payload).eq('id', exam.id);
     if (error) {
@@ -5484,17 +5577,22 @@ async function markAllDone() {
   const hw = STATE.tasks.filter(t => !t.is_done);
   if (!hw.length) { toast('✅ ไม่มีงานค้างอยู่'); return; }
   const ids = hw.map(t => t.id);
+  const previous = hw.map(t => ({ is_done: t.is_done, done_at: t.done_at }));
   const payload = { is_done: true, done_at: new Date().toISOString() };
   hw.forEach(t => { t.is_done = true; t.done_at = payload.done_at; });
   renderAll(); attachSwipeListeners();
   checkCelebration();
   if (USE_LOCAL) {
+    if (!queueMutationBatch(hw.map((t, i) => ({ table: 'tasks', op: 'update', payload, entityId: t.id, previous: previous[i] })))) {
+      hw.forEach((t, i) => Object.assign(t, previous[i])); renderAll(); return;
+    }
     saveLocal();
-    hw.forEach(t => queueMutation('tasks', 'update', payload, t.id));
   } else {
     const { error } = await sb.from('tasks').update(payload).in('id', ids);
     if (error) {
-      hw.forEach(t => queueMutation('tasks', 'update', payload, t.id));
+      if (!queueMutationBatch(hw.map((t, i) => ({ table: 'tasks', op: 'update', payload, entityId: t.id, previous: previous[i] })))) {
+        hw.forEach((t, i) => Object.assign(t, previous[i])); renderAll(); return;
+      }
       toast('⚠️ ทำเครื่องหมายไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
     }
   }
@@ -5529,14 +5627,7 @@ async function testLineNotify(parent) {
 }
 
 async function testTelegram() {
-  try {
-    const res = await fetch('/api/notify');
-    const data = await res.json();
-    if (data.success) toast(`📨 ส่ง Telegram แล้ว (${data.sent} คน)!`);
-    else toast('❌ ส่งไม่ได้: ' + (data.error || 'unknown'));
-  } catch(e) {
-    toast('❌ ' + e.message);
-  }
+  toast(currentLang === 'en' ? 'Manual testing is unavailable; reminders use the protected scheduler.' : 'ไม่สามารถทดสอบจากหน้านี้ได้ — ใช้ระบบตั้งเวลาที่ปลอดภัย');
 }
 
 function scheduleLineCheck() { /* Vercel cron handles morning push */ }
@@ -5686,13 +5777,17 @@ async function fabAddTask() {
   };
   STATE.tasks.unshift(task); renderAll();
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'insert', task, task.id).persisted) {
+      STATE.tasks = STATE.tasks.filter(t => t.id !== task.id); renderAll(); return;
+    }
     saveLocal();
-    queueMutation('tasks', 'insert', task, task.id);
   } else {
-    const { error } = await sb.from('tasks').insert(task);
+    let error;
+    try { ({ error } = await sb.from('tasks').insert(task)); } catch (e) { error = e; }
     if (error) {
-      queueMutation('tasks', 'insert', task, task.id);
-      toast('⚠️ เพิ่มงานไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
+      if (!queueMutation('tasks', 'insert', task, task.id).persisted) {
+        STATE.tasks = STATE.tasks.filter(t => t.id !== task.id); renderAll(); return;
+      }
     }
   }
   document.getElementById('fab-title-inp').value = '';
@@ -5875,13 +5970,13 @@ async function commitDelete(id) {
   const task = undoStack?.task;
   undoStack = null;
   if (USE_LOCAL) {
+    if (!queueMutation('tasks', 'delete', {}, id, task).persisted) { if (task) STATE.tasks.unshift(task); renderAll(); return; }
     saveLocal();
-    queueMutation('tasks', 'delete', {}, id, task);
     return;
   }
   const { error } = await sb.from('tasks').delete().eq('id', id);
   if (error) {
-    queueMutation('tasks', 'delete', {}, id, task);
+    if (!queueMutation('tasks', 'delete', {}, id, task).persisted) { if (task) STATE.tasks.unshift(task); renderAll(); return; }
     toast('⚠️ ลบไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
   }
 }
@@ -5893,16 +5988,7 @@ async function undoDelete() {
 
   if (action === 'delete') {
     STATE.tasks.unshift(task);
-    if (USE_LOCAL) {
-      saveLocal();
-      queueMutation('tasks', 'insert', task, task.id);
-    } else {
-      const { error } = await sb.from('tasks').insert(task);
-      if (error) {
-        queueMutation('tasks', 'insert', task, task.id);
-        toast('⚠️ คืนงานไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
-      }
-    }
+    // The delayed delete was cancelled; the original row was never removed.
     toast(currentLang === 'en' ? '↩ Task restored' : '↩ คืนงานแล้ว');
 
   } else if (action === 'deleteNote') {
@@ -5916,15 +6002,16 @@ async function undoDelete() {
   } else if (action === 'complete' || action === 'uncomplete') {
     const t = STATE.tasks.find(x => x.id === task.id);
     if (t) {
+      const previous = { is_done: t.is_done };
       t.is_done = prevDone;
       const payload = { is_done: prevDone };
       if (USE_LOCAL) {
+        if (!queueMutation('tasks', 'update', payload, task.id).persisted) { Object.assign(t, previous); renderAll(); return; }
         saveLocal();
-        queueMutation('tasks', 'update', payload, task.id);
       } else {
         const { error } = await sb.from('tasks').update(payload).eq('id', task.id);
         if (error) {
-          queueMutation('tasks', 'update', payload, task.id);
+          if (!queueMutation('tasks', 'update', payload, task.id).persisted) { Object.assign(t, previous); renderAll(); return; }
           toast('⚠️ ยกเลิกไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
         }
       }

@@ -34,6 +34,34 @@ function loadFunctions(names, globals = {}) {
   return context.result;
 }
 
+test('photo intake recovers a quiz deadline from its own row only', () => {
+  const { recoverPhotoDeadline } = loadFunctions(['recoverPhotoDeadline']);
+  const read = (original_text, due_date = null) => recoverPhotoDeadline({record_type:'task',original_text,due_date}, new Date(2026,11,15)).due_date;
+  for (const date of ['Wed 23 Dec', 'Wed23Dec', '23 dec', '23 December 2026']) {
+    assert.equal(read(`Math quiz 2 on ${date} (Book 5 page 33-104)`), '2026-12-23');
+  }
+  assert.equal(read('Quiz 23 Dec','2026-12-18'), '2026-12-18');
+  assert.equal(read('Math quiz page 33-104'), null);
+  assert.equal(read('School letters: Wed 16 Dec public holiday'), null);
+  assert.equal(read('Quiz 18 Dec or 23 Dec'), null);
+  assert.equal(read('Quiz 31 Feb'), null);
+  assert.equal(read('Quiz 5 Jan'), '2027-01-05');
+  assert.equal(recoverPhotoDeadline({record_type:'event',original_text:'Quiz 23 Dec'}, new Date(2026,11,15)).due_date, undefined);
+  const { extractGeminiItems } = loadFunctions(['recoverPhotoDeadline', 'extractGeminiItems']);
+  const extractAt = (record, today) => {
+    class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [today])); } }
+    const { extractGeminiItems } = loadFunctions(['recoverPhotoDeadline', 'extractGeminiItems'], {Date: FixedDate});
+    return extractGeminiItems({candidates:[{content:{parts:[{text:JSON.stringify(record)}]}}]})[0].due_date ?? null;
+  };
+  const record = date => ({record_type:'task',original_text:`Math quiz 2 on ${date}`,parsed_title:'Math quiz 2'});
+  assert.equal(extractAt(record('5 Jan'), '2026-12-15T12:00:00'), '2027-01-05');
+  assert.equal(extractAt(record('23 Dec'), '2027-01-05T12:00:00'), '2026-12-23');
+  assert.equal(extractAt(record('31 Jan'), '2026-12-15T12:00:00'), null, 'far next-year date is ambiguous');
+  assert.equal(extractAt(record('10 Nov'), '2026-01-05T12:00:00'), null, 'far prior-year date is ambiguous');
+  const existing = {record_type:'task',original_text:'Quiz 23 Dec',due_date:'2026-12-18'};
+  assert.equal(extractAt(existing, '2026-12-15T12:00:00'), '2026-12-18');
+});
+
 const fixtures = [
   { id: 'high', kid_id: 'ryuji', parsed_title: 'High priority', priority: 'high', due_date: '2026-09-22', is_done: false, type: 'homework' },
   { id: 'today', kid_id: 'ryuji', parsed_title: 'Today quiz', priority: 'low', due_date: '2026-09-20', is_done: false, type: 'exam' },

@@ -30,11 +30,11 @@ function fakeRes() {
   return { rec, status(code) { rec.status = code; return this; }, json(body) { rec.body = body; return this; } };
 }
 
-function fakeFetch({ ics = ICS, existing = [], icsOk = true, existingOk = true, insertOk = true, patchOk = true } = {}) {
+function fakeFetch({ ics = ICS, existing = [], icsOk = true, existingOk = true, insertOk = true, patchOk = true, patchRows } = {}) {
   const calls = [];
   const fn = async (url, opts = {}) => {
     const method = opts.method || 'GET';
-    calls.push({ url: String(url), method, body: opts.body ? JSON.parse(opts.body) : null });
+    calls.push({ url: String(url), method, headers: opts.headers, body: opts.body ? JSON.parse(opts.body) : null });
     if (String(url).startsWith('https://feed.test')) {
       return { ok: icsOk, status: icsOk ? 200 : 500, text: async () => ics };
     }
@@ -42,22 +42,28 @@ function fakeFetch({ ics = ICS, existing = [], icsOk = true, existingOk = true, 
       return { ok: existingOk, status: existingOk ? 200 : 500, json: async () => (existingOk ? existing : { message: 'boom' }), text: async () => 'boom' };
     }
     if (method === 'POST') return { ok: insertOk, status: insertOk ? 201 : 400, text: async () => (insertOk ? '' : 'insert boom') };
-    if (method === 'PATCH') return { ok: patchOk, status: patchOk ? 204 : 500, text: async () => (patchOk ? '' : 'patch boom') };
+    if (method === 'PATCH') return { ok: patchOk, status: patchOk ? 200 : 500, json: async () => patchRows ?? [{ id: new URL(String(url)).searchParams.get('id').slice(3) }], text: async () => (patchOk ? '' : 'patch boom') };
     return { ok: false, status: 404, text: async () => 'not found' };
   };
   return { fn, calls };
 }
 
-async function run({ fetchOpts, query = { key: SECRET }, headers = {} } = {}) {
+async function run({ fetchOpts, query = {}, headers = { authorization: `Bearer ${SECRET}` } } = {}) {
   const { fn, calls } = fakeFetch(fetchOpts);
   const original = globalThis.fetch;
+  const OriginalDate = globalThis.Date;
+  globalThis.Date = class extends OriginalDate {
+    constructor(...args) { super(...(args.length ? args : ['2026-12-15T12:00:00Z'])); }
+    static now() { return OriginalDate.parse('2026-12-15T12:00:00Z'); }
+  };
   globalThis.fetch = fn;
   try {
     const res = fakeRes();
-    await handler({ query, headers }, res);
+    await handler({ method: 'GET', query, headers }, res);
     return { ...res.rec, calls };
   } finally {
     globalThis.fetch = original;
+    globalThis.Date = OriginalDate;
   }
 }
 
@@ -73,12 +79,12 @@ test('refuses to run without configuration', async () => {
 test('rejects an unauthenticated caller and never touches the feed', async () => {
   const restore = withEnv();
   try {
-    for (const attempt of [{ query: {} }, { query: { key: 'wrong' } }, { query: {}, headers: { 'x-intake-secret': 'nope' } }]) {
+    for (const attempt of [{ query: {}, headers: {} }, { query: {}, headers: { authorization: 'Bearer wrong' } }, { query: {}, headers: { 'x-intake-secret': SECRET } }]) {
       const r = await run(attempt);
       assert.equal(r.status, 401);
       assert.equal(r.calls.length, 0);
     }
-    const ok = await run({ query: {}, headers: { 'x-intake-secret': SECRET } });
+    const ok = await run({ query: {}, headers: { authorization: `Bearer ${SECRET}` } });
     assert.equal(ok.status, 200, 'header secret is accepted');
   } finally { restore(); }
 });
@@ -97,7 +103,7 @@ test('a failed duplicate lookup fails closed without writing', async () => {
 test('debug mode returns aggregate counts only', async () => {
   const restore = withEnv();
   try {
-    const r = await run({ query: { key: SECRET, debug: '1' } });
+    const r = await run({ query: { debug: '1' } });
     assert.equal(r.status, 200);
     const text = JSON.stringify(r.body);
     assert.ok(!/Math worksheet|Science poster|2026-12-1/.test(text), 'no titles or dates in debug output');
@@ -142,6 +148,56 @@ test('repeating the same UID in one feed inserts a single task', async () => {
     assert.equal(posts[0].body.length, 2, 'two distinct assignments, one row each');
     const ids = posts[0].body.map(t => t.id);
     assert.equal(new Set(ids).size, ids.length, 'identities are unique');
+  } finally { restore(); }
+});
+
+test('legacy completed assignment is reconciled in place without resetting completion', async () => {
+  const restore = withEnv();
+  try {
+    const legacy = { id: 'gcold123', kid_id: 'miki', original_text: 'Math worksheet page 20', parsed_title: 'Old title', due_date: '2026-12-14', is_done: true, done_at: '2026-12-11T00:00:00Z' };
+    const second = { id: idForUid('assign-2@classroom'), parsed_title: 'Science poster', due_date: '2026-12-15' };
+    const r = await run({ fetchOpts: { existing: [legacy, second] } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.updated, 1);
+    assert.ok(!r.calls.some(c => c.method === 'POST'));
+    const patch = r.calls.find(c => c.method === 'PATCH');
+    assert.match(patch.url, /id=eq\.gcold123/);
+    assert.match(patch.url, /kid_id=eq\.miki/);
+    assert.equal(patch.headers.Prefer, 'return=representation');
+    assert.deepEqual(patch.body, { parsed_title: 'Math worksheet page 20', original_text: 'Math worksheet page 20', subject: 'Math' });
+    const repeat = await run({ fetchOpts: { existing: [{ ...legacy, parsed_title: 'Math worksheet page 20' }, second] } });
+    assert.equal(repeat.status, 200);
+    assert.ok(!repeat.calls.some(c => ['POST', 'PATCH'].includes(c.method)));
+  } finally { restore(); }
+});
+
+test('ambiguous legacy matches abort all writes', async () => {
+  const restore = withEnv();
+  try {
+    const legacy = { id: 'gcold1', original_text: 'Math worksheet page 20', parsed_title: 'Math worksheet page 20', due_date: '2026-12-14' };
+    for (const opts of [
+      { existing: [legacy, { ...legacy, id: 'gcold2' }] },
+      { existing: [{ ...legacy, due_date: '2026-12-10' }] },
+      { existing: [legacy], ics: ICS.replace('SUMMARY:Science poster', 'SUMMARY:Math worksheet page 20') }
+    ]) {
+      const r = await run({ fetchOpts: opts });
+      assert.equal(r.status, 409);
+      assert.ok(!r.calls.some(c => ['POST', 'PATCH'].includes(c.method)));
+    }
+  } finally { restore(); }
+});
+
+test('PATCH is successful only when exactly the requested row is returned', async () => {
+  const restore = withEnv();
+  try {
+    const existing = [{ id: idForUid('assign-1@classroom'), due_date: '2026-12-10', parsed_title: 'Math worksheet page 20' },
+      { id: idForUid('assign-2@classroom'), due_date: '2026-12-15', parsed_title: 'Science poster' }];
+    for (const patchRows of [[], [{ id: 'other' }], [{ id: existing[0].id }, { id: existing[0].id }], {}]) {
+      const r = await run({ fetchOpts: { existing, patchRows } });
+      assert.equal(r.status, 207);
+      assert.equal(r.body.updated, 0);
+      assert.equal(r.body.failed, 1);
+    }
   } finally { restore(); }
 });
 

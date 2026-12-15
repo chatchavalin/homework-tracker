@@ -38,17 +38,33 @@ Do not store dumps in the public GitHub repo or in the Vercel deployment.
 4. **Restore configuration** in the new project: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CLASSROOM_INTAKE_SECRET`, `CLASSROOM_ICS_URL`, Telegram token/chat ids.
 5. **Deploy the matching app SHA** (`git checkout <sha>` → Vercel redeploy) so frontend and schema agree.
 6. **Validate**: open the app, count tasks/exams/notes per child, open one task with a photo, mark one task done, confirm it persists after reload.
-7. **Re-enable automation** (`notify.yml` cron, Apps Script triggers) only after validation; re-run `api/classroom-sync.js?key=...` once and confirm it reports `imported: 0` (nothing duplicated).
+7. **Keep automation paused** until an authorized operator verifies the isolated staging target and synthetic feed. Run `/api/classroom-sync` twice with identical input using the scheduler’s server-side Authorization bearer header (see `api-auth-rollout.md`), never a URL key. Require zero second-run imports, identical task IDs and counts, preserved completion flags, and no unresolved matches. Re-enable production schedules only after validating caller configuration and reconciling legacy rows.
 8. **Repoint** the custom domain / Vercel alias to the restored deployment.
 
 ## Quarterly restore exercise
 
-- [ ] Restore yesterday's dump into a throwaway Supabase project.
-- [ ] Row counts match the production totals recorded at backup time (tasks, exams, notes).
-- [ ] One attachment opens in the restored copy.
-- [ ] The app boots against the restored project (local `index.html` with temporary constants).
-- [ ] Delete the throwaway project afterwards.
+This is a **planned drill**, not evidence of a completed or live recovery. No production project,
+database, bucket, deployment, or family data should be touched for the exercise. Until a dated
+throwaway restore has been completed and its evidence recorded below, all restore capabilities and
+the 2-hour RTO remain unverified targets.
+
+Before starting, obtain an authorized, recent database dump and Storage export, record their source
+and timestamps, and confirm a throwaway Supabase project is available. If either backup artifact or
+the isolated project is unavailable, stop and record the blocker; do not substitute production.
+
+- [ ] Restore the dump into a throwaway Supabase project; record start/end time and any errors.
+- [ ] Compare row counts with the counts recorded at backup time (tasks, exams, notes); do not query production just to create a comparison.
+- [ ] Restore the exported attachment sample into the throwaway bucket and confirm its object exists.
+- [ ] Boot the matching app SHA against the throwaway project only, using temporary local configuration; do not publish or repoint a domain.
+- [ ] Validate read-only app screens and one restored photo. Do not mark a family task done or write to production.
+- [ ] Delete the throwaway project and confirm deletion.
 - [ ] Record the elapsed time — if above 2 hours, fix the slowest step before the next quarter.
+
+### Exercise record
+
+| Date | Operator | Backup timestamp/SHA-256 | Throwaway project (redacted identifier) | Elapsed | Outcome / blockers |
+|---|---|---|---|---|---|
+| Not run | — | — | — | — | No live recovery has been performed. |
 
 ## Known gaps
 

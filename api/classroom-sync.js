@@ -2,6 +2,7 @@
 // The feed URL is configuration, never source: set CLASSROOM_ICS_URL in Vercel.
 // Callers must present CLASSROOM_INTAKE_SECRET (?key=... or x-intake-secret) when it is set;
 // when it is not set the endpoint refuses to run rather than exposing the feed publicly.
+import { authorized, boundedQuery } from './_auth.js';
 
 const KID_ID = 'miki';
 
@@ -15,14 +16,14 @@ export default async function handler(req, res) {
     return res.status(503).json({ ok: false, error: 'Classroom sync is not configured' });
   }
 
-  const provided = (req.query && req.query.key)
-    || (req.headers && (req.headers['x-intake-secret'] || req.headers['x-classroom-secret']))
-    || '';
-  if (!SECRET || String(provided) !== SECRET) {
+  if (!authorized(req, SECRET)) {
     return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
+  if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  const q = boundedQuery(req, { debug: 8 });
+  if (!q) return res.status(413).json({ ok: false, error: 'Input too large or malformed' });
 
-  const debug = !!(req.query && req.query.debug);
+  const debug = !!q.debug;
 
   try {
     // 1. Fetch the private iCal feed
@@ -31,6 +32,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ ok: false, error: `iCal fetch failed: HTTP ${icsRes.status}` });
     }
     const ics = await icsRes.text();
+    if (ics.length > 1_000_000) return res.status(413).json({ ok: false, error: 'iCal feed too large' });
 
     // 2. Parse VEVENTs
     const allEvents = parseICSAll(ics);
@@ -59,7 +61,7 @@ export default async function handler(req, res) {
 
     // 4. Existing classroom-imported tasks, keyed by their stable per-event id
     const existRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/tasks?source=eq.classroom&select=id,due_date,parsed_title`,
+      `${SUPABASE_URL}/rest/v1/tasks?source=eq.classroom&kid_id=eq.${KID_ID}&select=id,kid_id,original_text,due_date,parsed_title`,
       { headers: authHeaders(SUPABASE_KEY) }
     );
     if (!existRes.ok) {
@@ -71,6 +73,25 @@ export default async function handler(req, res) {
       return res.status(503).json({ ok: false, error: 'Duplicate check failed' });
     }
     const existingById = new Map(existing.map(t => [String(t.id), t]));
+    // Old imports have random gc IDs and no UID. Match only the full original
+    // title, never a truncated display title, and only one-to-one across the feed.
+    const legacy = existing.filter(t => typeof t.id === 'string' && /^gc(?!u)/.test(t.id) && typeof t.original_text === 'string');
+    const unknownByTitle = new Map();
+    for (const ev of relevant) {
+      const id = idForUid(ev.uid || `${ev.summary}|${toDateString(ev.due)}`);
+      if (!unknownByTitle.has(ev.summary)) unknownByTitle.set(ev.summary, new Set());
+      unknownByTitle.get(ev.summary).add(id);
+    }
+    for (const [title, ids] of unknownByTitle) {
+      const matches = legacy.filter(t => t.original_text === title);
+      if (matches.length && (matches.length !== 1 || ids.size !== 1)) {
+        return res.status(409).json({ ok: false, error: 'Ambiguous legacy Classroom match' });
+      }
+      if (matches.length && relevant.some(ev => ev.summary === title && matches[0].due_date !== toDateString(ev.due))) {
+        // A legacy row has no UID: a changed date could be a different assignment.
+        return res.status(409).json({ ok: false, error: 'Ambiguous legacy Classroom match' });
+      }
+    }
 
     // 5. Create or reschedule, keyed by child + stable ICS UID (not title/date)
     const toInsert = [];
@@ -83,7 +104,7 @@ export default async function handler(req, res) {
       if (seen.has(id)) { skipped++; continue; }   // same event repeated inside one feed
       seen.add(id);
       const title = truncateTitle(ev.summary);
-      const known = existingById.get(id);
+      const known = existingById.get(id) || legacy.find(t => t.original_text === ev.summary);
       if (known) {
         const patch = {};
         if (known.due_date !== dueStr) patch.due_date = dueStr;
@@ -92,7 +113,7 @@ export default async function handler(req, res) {
           patch.original_text = ev.summary;
           patch.subject = guessSubject(ev.summary);
         }
-        if (Object.keys(patch).length) toUpdate.push({ id, patch });
+        if (Object.keys(patch).length) toUpdate.push({ id: known.id, patch });
         else skipped++;
         continue;
       }
@@ -128,13 +149,16 @@ export default async function handler(req, res) {
       inserted = toInsert.length;
     }
     for (const { id, patch } of toUpdate) {
-      const upRes = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${encodeURIComponent(id)}&source=eq.classroom`, {
+      const upRes = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${encodeURIComponent(id)}&source=eq.classroom&kid_id=eq.${KID_ID}&select=id`, {
         method: 'PATCH',
-        headers: { ...authHeaders(SUPABASE_KEY), 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        headers: { ...authHeaders(SUPABASE_KEY), 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
         body: JSON.stringify(patch)
       });
-      if (upRes.ok) updated++;
-      else failed++;
+      try {
+        const rows = upRes.ok ? await upRes.json() : null;
+        if (Array.isArray(rows) && rows.length === 1 && rows[0]?.id === id) updated++;
+        else failed++;
+      } catch { failed++; }
     }
 
     return res.status(failed ? 207 : 200).json({
@@ -182,6 +206,7 @@ export function idForUid(uid, kidId = KID_ID) {
 
 // ── Minimal ICS parser ──
 export function parseICSAll(ics) {
+  if (typeof ics !== 'string' || ics.length > 1_000_000) throw new Error('Invalid or oversized iCal feed');
   const events = [];
   const unfolded = ics.replace(/\r?\n[ \t]/g, '');
   const lines = unfolded.split(/\r?\n/);

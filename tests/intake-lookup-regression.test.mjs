@@ -4,7 +4,7 @@ import classroom from '../api/classroom-intake.js';
 import exam from '../api/exam-intake.js';
 
 // This test file runs in its own node:test process; never use real settings or fetch.
-Object.assign(process.env, { SUPABASE_URL: 'https://intake.invalid', SUPABASE_ANON_KEY: 'fixture', CLASSROOM_INTAKE_SECRET: '' });
+Object.assign(process.env, { SUPABASE_URL: 'https://intake.invalid', SUPABASE_ANON_KEY: 'fixture', CLASSROOM_INTAKE_SECRET: 'fixture-secret' });
 const query = { kid: 'miki', title: 'Reading', name: 'Math', date: '2026-06-24', event_id: 'shared+event' };
 const response = { status(code) { assert.equal(code, 200); return this; }, json(value) { return value; } };
 
@@ -21,7 +21,7 @@ for (const [name, handler] of Object.entries({ classroom, exam })) {
         methods.push(opts.method || 'GET');
         return lookup();
       });
-      assert.equal((await handler({ query }, response)).ok, false);
+      assert.equal((await handler({ method: 'GET', query, headers: { authorization: 'Bearer fixture-secret' } }, response)).ok, false);
       assert.deepEqual(methods, ['GET']);
     });
   }
@@ -43,7 +43,7 @@ test('shared calendar event inserts, skips and updates independently per child',
     }
     return new Response(null, { status: 204 });
   });
-  const run = overrides => exam({ query: { ...query, ...overrides } }, response);
+  const run = overrides => exam({ method: 'GET', query: { ...query, ...overrides }, headers: { authorization: 'Bearer fixture-secret' } }, response);
   assert.ok((await run({ kid: 'ryuji' })).added);
   assert.ok((await run({})).added);
   assert.equal((await run({})).skipped, 'up-to-date');

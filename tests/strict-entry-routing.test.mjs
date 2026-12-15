@@ -49,7 +49,7 @@ function setup() {
     uid: (() => { let n = 0; return () => `test-${++n}`; })(),
     detectWeeklyDow: () => null, looksWeekly: () => false,
     calcPriority: () => 1, renderAll() {}, saveLocal() {}, attachSwipeListeners() {},
-    queueMutation(...args) { mutations.push(args); }, toast() {}, setQDate() {}, closeFab() {}, closeEditSheetDirect() {}
+    queueMutation(...args) { mutations.push(args); return { persisted: true }; }, toast() {}, setQDate() {}, closeFab() {}, closeEditSheetDirect() {}
   });
   const names = [
     'looksLikeExam', 'routeTaskType', 'isNonTaskRecordType', 'effType',

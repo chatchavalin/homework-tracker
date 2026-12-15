@@ -5,22 +5,23 @@
 //   /api/classroom-intake?key=SECRET&kid=miki&title=Vocab%20Test&due=2026-06-24&subject=English&src=<gmailMsgId>
 
 import { randomUUID } from 'node:crypto';
+import { authorized, boundedQuery } from './_auth.js';
 
 export default async function handler(req, res) {
   const url    = process.env.SUPABASE_URL;
   const key    = process.env.SUPABASE_ANON_KEY;
   const SECRET = process.env.CLASSROOM_INTAKE_SECRET || '';
 
-  const q = req.query || {};
-  if (SECRET && String(q.key || '') !== SECRET) {
-    return res.status(200).json({ ok: false, reason: 'bad key' });
-  }
+  if (!authorized(req, SECRET)) return res.status(401).json({ ok: false, reason: 'Unauthorized' });
+  if (req.method !== 'GET') return res.status(405).json({ ok: false, reason: 'Method not allowed' });
+  const q = boundedQuery(req, { kid: 8, title: 240, due: 10, subject: 80, src: 120 });
+  if (!q) return res.status(413).json({ ok: false, reason: 'Input too large or malformed' });
   if (!url || !key) {
     return res.status(200).json({ ok: false, reason: 'missing supabase env' });
   }
 
   const kid   = q.kid === 'ryuji' ? 'ryuji' : q.kid === 'miki' ? 'miki' : null;
-  const title = (q.title || '').toString().trim();
+  const title = q.title.trim();
   if (!kid || !title) {
     return res.status(200).json({ ok: false, reason: 'need kid + title' });
   }

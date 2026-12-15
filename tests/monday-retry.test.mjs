@@ -8,7 +8,7 @@ function setup(t, options = {}) {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(monday) });
   const env = process.env;
   process.env = { SUPABASE_URL: 'https://db.invalid', SUPABASE_ANON_KEY: 'fake',
-    TELEGRAM_BOT_TOKEN: 'fake', TELEGRAM_CHAT_DAD: 'A', TELEGRAM_CHAT_MUM: 'B' };
+    TELEGRAM_BOT_TOKEN: 'fake', TELEGRAM_CHAT_DAD: 'A', TELEGRAM_CHAT_MUM: 'B', CRON_SECRET: 'cron-fixture' };
   t.after(() => { process.env = env; });
   const sends = [], writes = [];
   t.mock.method(globalThis, 'fetch', async (url, init = {}) => {
@@ -30,7 +30,7 @@ function setup(t, options = {}) {
     ]);
     return Response.json([], { status: options.failRead ? 503 : 200 });
   });
-  return { sends, writes, run: handler => handler({query:{mode:'morning'}}, {
+  return { sends, writes, run: handler => handler({method:'GET', headers:{authorization:'Bearer cron-fixture'}, query:{mode:'morning'}}, {
     status(code) { return {json: body => ({code, ...body})}; }
   }) };
 }

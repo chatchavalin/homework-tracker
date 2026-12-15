@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
   const BOT_TOKEN    = process.env.TELEGRAM_BOT_TOKEN;
-  const SECRET       = process.env.TELEGRAM_WEBHOOK_SECRET || '';      // optional
+  const SECRET       = process.env.TELEGRAM_WEBHOOK_SECRET || '';
   const OPENCODE_GO_KEY = process.env.OPENCODE_GO_API_KEY;
 
   // Sender -> kid mapping (set these in Vercel once each kid /starts the bot).
@@ -35,10 +35,7 @@ export default async function handler(req, res) {
   ));
 
   // Verify the request really came from Telegram (set when registering the webhook).
-  if (SECRET) {
-    const got = req.headers['x-telegram-bot-api-secret-token'];
-    if (got !== SECRET) return res.status(200).json({ ok: false, reason: 'bad secret' });
-  }
+  if (!SECRET || req.headers['x-telegram-bot-api-secret-token'] !== SECRET) return res.status(401).json({ ok: false, reason: 'Unauthorized' });
 
   async function reply(chatId, text) {
     if (!BOT_TOKEN || !chatId) return;
@@ -55,6 +52,7 @@ export default async function handler(req, res) {
     const update = req.body || {};
     const msg = update.message || update.edited_message;
     if (!msg || !msg.chat) return res.status(200).json({ ok: true, skip: 'no message' });
+    if (typeof msg.text === 'string' && msg.text.length > 4000) return res.status(413).json({ ok: false, reason: 'Message too large' });
 
     const chatId = msg.chat.id;
     const idStr  = String(chatId);
@@ -162,7 +160,7 @@ Rules:
       const examRow = { id: randomUUID(), kid_id, name: title, exam_date: parsed.due_date || null, created_at: new Date().toISOString() };
       const ei = await insertExam(SUPABASE_URL, SUPABASE_KEY, examRow);
       if (!ei.ok) { await reply(chatId, 'Exam save failed. ' + (ei.error || '')); return res.status(200).json({ ok:false, reason:'exam insert failed', detail: ei.error }); }
-      await reply(chatId, 'Exam saved: ' + whoE + ' / ' + title + ' / ' + (examRow.exam_date || '-')); 
+      await reply(chatId, 'Exam saved: ' + whoE + ' / ' + title + ' / ' + (examRow.exam_date || '-'));
       return res.status(200).json({ ok:true, exam: examRow });
     }
 

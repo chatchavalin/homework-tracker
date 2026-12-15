@@ -1,4 +1,5 @@
 import { resetWeekly } from './reset-weekly.js';
+import { authorized, boundedQuery } from './_auth.js';
 
 function getBangkokCalendar(now = new Date()) {
   const bangkok = new Date(now.getTime() + 7 * 3600 * 1000);
@@ -92,6 +93,10 @@ function buildKidNotifySection({ kidLabel, tasks, today, isMorning }) {
 }
 
 export default async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ success: false, error: 'Method not allowed' });
+  if (!authorized(req, process.env.CRON_SECRET || '')) return res.status(401).json({ success: false, error: 'Unauthorized' });
+  const query = boundedQuery(req, { mode: 16 });
+  if (!query) return res.status(413).json({ success: false, error: 'Input too large or malformed' });
   const SUPABASE_URL  = process.env.SUPABASE_URL;
   const SUPABASE_KEY  = process.env.SUPABASE_ANON_KEY;
   const BOT_TOKEN     = process.env.TELEGRAM_BOT_TOKEN;
@@ -110,7 +115,7 @@ export default async function handler(req, res) {
     const today     = new Date(Date.UTC(bkkNow.year, bkkNow.month, bkkNow.day)); // Bangkok midnight for task/exam dates
     // 22:30 UTC = 05:30 Bangkok (morning), 14:00 UTC = 21:00 Bangkok (evening)
     // Explicit override via ?mode=morning|evening (used by GitHub Actions cron, immune to scheduling delay)
-    const modeParam = (req.query && req.query.mode) ? String(req.query.mode) : '';
+    const modeParam = query.mode;
     const isMorning = modeParam === 'morning' ? true
                   : modeParam === 'evening' ? false
                   : utcHour === 22;

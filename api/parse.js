@@ -3,8 +3,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { imageBase64, mimeType, prompt } = req.body;
-  if (!imageBase64) {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'Invalid request body' });
+  const { imageBase64, mimeType, prompt } = body;
+  if (typeof imageBase64 !== 'string' || !imageBase64 || imageBase64.length > 8_000_000 ||
+      (mimeType != null && (typeof mimeType !== 'string' || !/^image\/(jpeg|png|webp)$/.test(mimeType))) ||
+      (prompt != null && (typeof prompt !== 'string' || prompt.length > 12_000))) {
     return res.status(400).json({ error: 'No image provided' });
   }
 

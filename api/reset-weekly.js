@@ -2,19 +2,16 @@
 // Run once a week (Monday early AM Bangkok) via GitHub Actions.
 // For every task with repeat='weekly': flip is_done back to false so it reappears,
 // and (if a weekday is set) advance due_date to that weekday's next occurrence.
-// Optional protection: if CRON_SECRET is set in env, the caller must pass ?key=<CRON_SECRET>.
+// CRON_SECRET is required; callers send Authorization: Bearer <secret>.
+import { authorized } from './_auth.js';
 
 export default async function handler(req, res) {
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
   const CRON_SECRET  = process.env.CRON_SECRET || '';
 
-  if (CRON_SECRET) {
-    const key = (req.query && req.query.key) ? String(req.query.key) : '';
-    if (key !== CRON_SECRET) {
-      return res.status(200).json({ ok: false, reason: 'bad key' });
-    }
-  }
+  if (!authorized(req, CRON_SECRET)) return res.status(401).json({ ok: false, reason: 'Unauthorized' });
+  if (req.method !== 'GET') return res.status(405).json({ ok: false, reason: 'Method not allowed' });
 
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     return res.status(500).json({ ok: false, reason: 'missing supabase env' });
