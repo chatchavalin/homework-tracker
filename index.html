@@ -398,6 +398,9 @@ button.stat-pill{font:inherit;color:inherit;border:none;-webkit-appearance:none;
 .fab-quick-input:focus{border-color:var(--primary)}
 .quick-date-row{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
 .quick-date-row::-webkit-scrollbar{display:none}
+.fab-due{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;color:var(--text);font-size:.9rem;font-weight:600}
+.fab-due input{flex:1;min-width:0;max-width:60%;min-height:44px;padding:6px 9px;border:1.5px solid var(--border);border-radius:10px;color:var(--text);background:var(--surface);font:inherit}
+.fab-due input:focus,.fab-due input.has-date{border-color:var(--primary);background:var(--primary-lt);color:var(--primary-dk)}
 .qdate{
   flex-shrink:0;padding:6px 12px;border-radius:20px;
   font-size:0.73rem;font-weight:700;
@@ -1452,6 +1455,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
         <button class="qdate"        id="qd-friday"   onclick="setQDate('friday',this)"><span id="qd-fri-lbl">ศุกร์นี้</span></button>
         <button class="qdate"        id="qd-nextweek" onclick="setQDate('nextweek',this)"><span id="qd-nw-lbl">อาทิตย์หน้า</span></button>
       </div>
+      <label class="fab-due"><span id="fab-due-label">เลือกวันส่งเอง</span><input type="date" id="fab-due" onchange="setQDate(this.value ? 'custom' : 'none',this.value ? null : document.getElementById('qd-none'))"></label>
       <div class="fab-row">
         <div class="fab-type-toggle three">
           <button class="fab-type-btn active" id="fab-type-hw" onclick="setFabType('homework')">📋</button>
@@ -4727,6 +4731,7 @@ function applyLang() {
   const fabManLbl = document.getElementById('fab-man-lbl');
   if (fabManLbl) fabManLbl.textContent = L.fabManual;
   const fabInp = document.getElementById('fab-title-inp');
+  document.getElementById('fab-due-label').textContent = currentLang === 'en' ? 'Choose due date' : 'เลือกวันส่งเอง';
   if (fabInp) fabInp.placeholder = L.fabTaskPh;
   // FAB subject labels
   document.querySelectorAll('.fab-s-math').forEach(e => e.textContent = L.subjMath);
@@ -5747,8 +5752,11 @@ function syncFabTypeFromTitle(title) {
 function setQDate(key, btn) {
   fabQDate = key;
   document.querySelectorAll('.qdate').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  btn?.classList.add('active');
+  const picker = document.getElementById('fab-due');
+  if (key === 'custom') fabQDateVal = picker.value;
   const d = new Date();
+  d.setHours(12,0,0,0);
   if (key === 'none')     { fabQDateVal = null; }
   if (key === 'today')    { fabQDateVal = fmtDate(d); }
   if (key === 'tomorrow') { d.setDate(d.getDate()+1); fabQDateVal = fmtDate(d); }
@@ -5757,6 +5765,8 @@ function setQDate(key, btn) {
     d.setDate(d.getDate() + diff); fabQDateVal = fmtDate(d);
   }
   if (key === 'nextweek') { d.setDate(d.getDate() + (8 - d.getDay())); fabQDateVal = fmtDate(d); }
+  picker.value = fabQDateVal || '';
+  picker.classList.toggle('has-date', !!fabQDateVal);
 }
 function fmtDate(d) { return d.toISOString().slice(0,10); }
 async function fabAddTask() {
