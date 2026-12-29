@@ -263,8 +263,20 @@ export function parseICSDate(v, isEnd, tzid = null) {
     const literal = Date.UTC(+m2[1], +m2[2] - 1, +m2[3], +m2[4], +m2[5], +m2[6]);
     let utcMs;
     if (m2[7]) utcMs = literal;                                   // explicit UTC
-    else if (!tzid || /^Asia\/Bangkok$/i.test(tzid)) utcMs = literal - BANGKOK_OFFSET_MS; // local Bangkok wall time
-    else utcMs = literal - BANGKOK_OFFSET_MS;                     // unknown zone: treat as local
+    else if (tzid && !/^Asia\/Bangkok$/i.test(tzid)) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: tzid, year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+        }).formatToParts(new Date(literal));
+        const fields = Object.fromEntries(parts.map(p => [p.type, p.value]));
+        const represented = Date.UTC(+fields.year, +fields.month - 1, +fields.day,
+          +fields.hour, +fields.minute, +fields.second);
+        utcMs = literal - (represented - literal);
+      } catch {
+        utcMs = literal - BANGKOK_OFFSET_MS; // unknown zone: preserve legacy local fallback
+      }
+    } else utcMs = literal - BANGKOK_OFFSET_MS;                    // local Bangkok wall time
     const bkk = new Date(utcMs + BANGKOK_OFFSET_MS);
     return new Date(Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate()));
   }

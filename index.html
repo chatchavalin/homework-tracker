@@ -331,6 +331,13 @@ button.stat-pill{font:inherit;color:inherit;border:none;-webkit-appearance:none;
 .loading-progress{width:156px;height:3px;margin-top:34px;overflow:hidden;border-radius:99px;background:rgba(226,255,247,.13)}
 .loading-progress span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#64e8c2,#d3fff0);box-shadow:0 0 14px rgba(100,232,194,.55);animation:loading-sweep 1.7s cubic-bezier(.65,0,.35,1) infinite alternate}
 .loading-screen .loading-status{margin:12px 0 0;color:rgba(228,247,241,.59);font-size:.75rem;letter-spacing:.01em}
+.loading-fallback{display:none;width:100%;margin-top:16px;padding:14px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(213,255,244,.18)}
+.loading-fallback.show{display:block}
+.loading-fallback p{margin:0 0 12px;color:#f5fffc;font-size:.86rem;line-height:1.55;font-weight:600}
+.loading-fallback-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.loading-fallback button{min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid rgba(213,255,244,.3);background:rgba(255,255,255,.12);color:#f5fffc;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}
+.loading-fallback button.primary{background:#5ce0bd;border-color:transparent;color:#052e22}
+.loading-fallback button:focus-visible{outline:2px solid #a7f3d0;outline-offset:2px}
 .loading-footnote{display:flex;align-items:center;gap:8px;margin-top:58px;color:rgba(199,231,222,.47);font-size:.55rem;font-weight:750;letter-spacing:.23em}
 .loading-dot{width:6px;height:6px;border-radius:50%;background:#5ce0bd;box-shadow:0 0 12px rgba(92,224,189,.8)}
 @keyframes loading-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
@@ -1052,7 +1059,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     <h2>Homework Tracker</h2>
     <p class="loading-tagline">วางแผนงานเรียนให้ง่ายขึ้น</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div>
-    <p class="loading-status">กำลังเตรียมข้อมูลของคุณ...</p>
+    <p class="loading-status" id="loading-status">กำลังเตรียมข้อมูลของคุณ...</p>
+    <div class="loading-fallback" id="loading-fallback" role="alert">
+      <p id="loading-fallback-msg">โหลดไลบรารี Supabase จาก CDN ไม่ได้ — กำลังเปิดโหมดออฟไลน์ ข้อมูลจะเก็บไว้ในเครื่องนี้</p>
+      <div class="loading-fallback-actions">
+        <button type="button" class="primary" id="loading-retry-btn" onclick="location.reload()">ลองอีกครั้ง</button>
+        <button type="button" id="loading-offline-btn" onclick="continueInOfflineMode()">ใช้โหมดออฟไลน์</button>
+      </div>
+    </div>
     <div class="loading-footnote"><span class="loading-dot" aria-hidden="true"></span>MADE FOR EVERYDAY</div>
   </div>
 </div>
@@ -1070,7 +1084,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
       <div class="hdr-btns" onclick="event.stopPropagation()">
         <div id="kid-switcher" style="position:relative;display:flex;align-items:center;background:rgba(255,255,255,0.12);border:1.5px solid rgba(255,255,255,0.2);border-radius:8px;padding:4px 8px;color:white"></div>
         <span class="offline-chip" id="offline-chip">📴 Offline</span>
-        <button class="hdr-btn" id="sync-btn" onclick="showTab('settings')" style="display:none">⚡ Live</button>
+        <button class="hdr-btn" id="sync-btn" onclick="retrySupabase()" style="display:none">⚡ Live</button>
         <button class="hdr-btn" id="api-btn" onclick="showTab('settings')" style="display:none">🔑 AI</button>
       </div>
     </div>
@@ -1494,7 +1508,67 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 const SUPABASE_URL = 'https://fpdlavhnhqrjgwjoiboe.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZwZGxhdmhuaHFyamd3am9pYm9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwMzI4MzYsImV4cCI6MjA5NjYwODgzNn0.5RZrm8GVa7dS33YM91nmTlkoViw9IszY1F7N8ZvZAVU';
 
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// The Supabase CDN script can be blocked (captive portal, school network,
+// offline). Never touch the global `supabase` at top level: create the client
+// lazily and fall back to the built-in offline/local mode when it is missing.
+let sb = null;
+let supabaseUnavailable = false;
+
+function initSupabaseClient() {
+  if (sb) return true;
+  if (typeof supabase === 'undefined' || !supabase || typeof supabase.createClient !== 'function') {
+    supabaseUnavailable = true;
+    return false;
+  }
+  try {
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    supabaseUnavailable = false;
+    return true;
+  } catch (err) {
+    sb = null;
+    supabaseUnavailable = true;
+    console.warn('Supabase client init failed:', err);
+    return false;
+  }
+}
+
+function supabaseUnavailableMessage() {
+  return currentLang === 'en'
+    ? 'Could not load Supabase from the CDN (cdn.jsdelivr.net). Continuing in offline mode — your data stays on this device.'
+    : 'โหลดไลบรารี Supabase จาก CDN (cdn.jsdelivr.net) ไม่ได้ — กำลังเปิดโหมดออฟไลน์ ข้อมูลจะเก็บไว้ในเครื่องนี้';
+}
+
+let offlineFallbackResolve = null;
+function showSupabaseUnavailableNotice() {
+  const en = currentLang === 'en';
+  const status = document.getElementById('loading-status');
+  if (status) status.textContent = en
+    ? 'Could not load app components — starting offline mode…'
+    : 'โหลดส่วนประกอบของแอปไม่ได้ — กำลังเปิดโหมดออฟไลน์…';
+  const panel = document.getElementById('loading-fallback');
+  const msg = document.getElementById('loading-fallback-msg');
+  if (msg) msg.textContent = supabaseUnavailableMessage();
+  if (panel) panel.classList.add('show');
+  const retryBtn = document.getElementById('loading-retry-btn');
+  const offlineBtn = document.getElementById('loading-offline-btn');
+  if (retryBtn) retryBtn.textContent = en ? 'Try again' : 'ลองอีกครั้ง';
+  if (offlineBtn) offlineBtn.textContent = en ? 'Use offline mode' : 'ใช้โหมดออฟไลน์';
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      offlineFallbackResolve = null;
+      resolve();
+    };
+    offlineFallbackResolve = finish;
+    setTimeout(finish, 1200);
+  });
+}
+
+function continueInOfflineMode() {
+  if (offlineFallbackResolve) offlineFallbackResolve();
+}
 
 /* ═══════════════════════════════════════
    LOCAL STATE (cache from Supabase)
@@ -1707,8 +1781,9 @@ function switchKid(id) {
   // Immediately replace actionable rows with this kid's cached state.
   loadFromLocal();
   renderAll();
-  setSyncStatus(false);
-  loadAll(id, generation).catch(error => {
+  loadAll(id, generation).then(loaded => {
+    if (loaded && generation === loadGeneration && id === currentKid) markSyncConnected();
+  }).catch(error => {
     if (generation !== loadGeneration || id !== currentKid) return;
     console.warn('Kid switch load failed:', error);
     setSyncing(false);
@@ -1855,9 +1930,14 @@ async function init() {
   document.getElementById('loading-screen').style.display = 'flex';
   document.getElementById('app').style.display = 'none';
 
+  // The Supabase CDN may be blocked; show a clear message and fall back to
+  // the built-in offline/local mode rather than hanging on the spinner.
+  const supabaseReady = initSupabaseClient();
+  if (!supabaseReady) await showSupabaseUnavailableNotice();
 
   // Try Supabase with 6s timeout, fall back to localStorage
   try {
+    if (!supabaseReady) throw new Error('supabase-cdn-unavailable');
     const timeout = new Promise((_,reject) => setTimeout(() => reject(new Error('timeout')), 6000));
     await Promise.race([loadAll(), timeout]);
     USE_LOCAL = false;
@@ -1871,6 +1951,9 @@ async function init() {
     setSyncStatus(false);
     loadFromLocal();
     if (e.message === 'timeout') toast('⏱ โหลดช้า — ใช้โหมดออฟไลน์');
+    else if (e.message === 'supabase-cdn-unavailable' || e.message === 'supabase-unavailable') {
+      toast(currentLang === 'en' ? '📴 Supabase CDN blocked — offline mode' : '📴 โหลด Supabase ไม่ได้ — ใช้โหมดออฟไลน์');
+    }
     else toast('📱 โหมดออฟไลน์ — ข้อมูลเก็บในเครื่องนี้');
   }
 
@@ -1885,6 +1968,8 @@ async function init() {
   } catch(initErr) {
     console.error('INIT CRASH:', initErr);
     // Force show app even if crash
+    USE_LOCAL = true;
+    setSyncStatus(false);
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('app').style.display = 'flex';
     loadFromLocal();
@@ -2228,6 +2313,7 @@ function processRecurringTasks() {
 }
 
 async function loadAll(requestKid = currentKid, requestGeneration = ++loadGeneration) {
+  if (!sb) { setSyncing(false); throw new Error('supabase-unavailable'); }
   setSyncing(true);
   const [tasksRes, examsRes, topicsRes] = await Promise.all([
     sb.from('tasks').select('*').order('created_at', { ascending: false }),
@@ -2255,6 +2341,8 @@ async function loadAll(requestKid = currentKid, requestGeneration = ++loadGenera
    REAL-TIME SUBSCRIPTIONS
 ═══════════════════════════════════════ */
 function setupRealtime() {
+  if (!sb) return;
+  if (setupRealtime.started) return;
   const REFRESH_DELAY_MS = 250;
   const timers = {};
   const versions = {};
@@ -2288,6 +2376,7 @@ function setupRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'exams' }, () => schedule('exams'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_topics' }, () => schedule('exam_topics'))
     .subscribe();
+  setupRealtime.started = true;
 }
 
 /* ═══════════════════════════════════════
@@ -4060,9 +4149,12 @@ document.addEventListener('click', e => {
         const spinner = document.getElementById('ptr-spinner');
         if (spinner) spinner.style.animation = 'spin 0.7s linear infinite';
       }
-      try { await loadAll(); } catch(e) { loadFromLocal(); }
-      renderAll();
-      toast(currentLang==='en'?'✅ Refreshed':'✅ รีเฟรชแล้ว');
+      if (syncNeedsRefresh || USE_LOCAL) await retrySupabase();
+      else {
+        try {
+          if (await loadAll()) toast(currentLang==='en'?'✅ Refreshed':'✅ รีเฟรชแล้ว');
+        } catch(e) { setSyncing(false); setSyncStatus(false); }
+      }
     }
     if (ind) ind.classList.remove('pulling','refreshing');
   }, { passive: true });
@@ -4112,7 +4204,26 @@ function setSyncing(v) {
   document.getElementById('sync-bar').className = 'sync-bar' + (v?' syncing':'');
 }
 
+let syncRetryTimer = null;
+let syncNeedsRefresh = false;
+let syncRetryRunning = false;
+function markSyncConnected() {
+  setupRealtime();
+  USE_LOCAL = false;
+  setSyncStatus(true);
+}
+function recoverConnection() {
+  if (!syncNeedsRefresh || syncRetryRunning || navigator.onLine === false || document.hidden) return;
+  // Never replay edits or interrupt an open editor during background recovery.
+  if (getPendingMutations().length || storageWriteFailed || document.querySelector('.open, input:focus, textarea:focus')) return;
+  retrySupabase(true);
+}
+window.addEventListener('online', recoverConnection);
+document.addEventListener('visibilitychange', recoverConnection);
 function setSyncStatus(ok) {
+  syncNeedsRefresh = !ok;
+  clearTimeout(syncRetryTimer);
+  if (!ok) syncRetryTimer = setTimeout(recoverConnection, 30000);
   const dot = document.getElementById('sb-dot');
   const lbl = document.getElementById('sb-status');
   const btn = document.getElementById('sync-btn');
@@ -4125,7 +4236,7 @@ function setSyncStatus(ok) {
   if (btn) {
     btn.style.display = ok ? 'none' : 'inline-block';
     btn.className = 'hdr-btn ' + (ok?'sync-ok':'sync-err');
-    btn.textContent = ok ? '⚡ Live' : '⚡ Error';
+    btn.textContent = ok ? '⚡ Live' : (isEn ? '⚡ Retry sync' : '⚡ ลองซิงค์ใหม่');
   }
   updateSyncStatusUI();
 }
@@ -5671,17 +5782,20 @@ function forceUpdateApp() {
   }
 }
 
-async function retrySupabase() {
-  toast('🔄 กำลังเชื่อมต่อ Supabase...');
+async function retrySupabase(background = false) {
+  if (syncRetryRunning) return;
+  syncRetryRunning = true;
+  const kid = currentKid, generation = ++loadGeneration;
+  const stale = () => generation !== loadGeneration || kid !== currentKid;
+  if (!background) toast('🔄 กำลังเชื่อมต่อ Supabase...');
   try {
     remoteLoadAllowed = true;
+    if (!await loadAll(kid, generation) || stale()) return;
+    if (background) { markSyncConnected(); return; }
     USE_LOCAL = false;
-    await loadAll();
     const result = await replayPendingMutations();
-    await loadAll();
-    setSyncStatus(true);
-    setupRealtime();
-    renderAll();
+    if (stale() || !await loadAll(kid, generation) || stale()) return;
+    markSyncConnected();
     if (result.failed) {
       toast(currentLang === 'en'
         ? `⚠️ Connected, but ${result.failed} change(s) still need retry`
@@ -5690,14 +5804,13 @@ async function retrySupabase() {
       toast(currentLang === 'en' ? `✅ Connected — ${result.sent} queued change(s) synced` : `✅ เชื่อมต่อแล้ว — ซิงค์ข้อมูลค้าง ${result.sent} รายการ`);
     }
   } catch(e) {
+    if (stale()) return;
     console.warn('Retry failed:', e);
     setSyncing(false);
     USE_LOCAL = true;
     setSyncStatus(false);
-    loadFromLocal();
-    renderAll();
-    toast('❌ ยังเชื่อมต่อไม่ได้ — ใช้โหมดออฟไลน์ต่อไป');
-  }
+    if (!background) toast('❌ ยังเชื่อมต่อไม่ได้ — ใช้โหมดออฟไลน์ต่อไป');
+  } finally { syncRetryRunning = false; }
 }
 
 /* ═══════════════════════════════════════
@@ -6024,21 +6137,23 @@ async function undoDelete() {
   } else if (action === 'complete' || action === 'uncomplete') {
     const t = STATE.tasks.find(x => x.id === task.id);
     if (t) {
-      const previous = { is_done: t.is_done };
-      t.is_done = prevDone;
-      const payload = { is_done: prevDone };
-      if (USE_LOCAL) {
-        if (!queueMutation('tasks', 'update', payload, task.id).persisted) { Object.assign(t, previous); renderAll(); return; }
-        saveLocal();
-      } else {
-        const { error } = await sb.from('tasks').update(payload).eq('id', task.id);
-        if (error) {
-          if (!queueMutation('tasks', 'update', payload, task.id).persisted) { Object.assign(t, previous); renderAll(); return; }
-          toast('⚠️ ยกเลิกไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
-        }
+      const previous = { is_done: t.is_done, done_at: t.done_at || null };
+      const payload = { is_done: prevDone, done_at: prevDone ? task.done_at || null : null };
+      Object.assign(t, payload);
+      let confirmed = false;
+      if (!USE_LOCAL) {
+        try {
+          const { data, error } = await sb.from('tasks').update(payload).eq('id', task.id).select('id,is_done');
+          confirmed = !error && data?.length === 1 && data[0].id === task.id && data[0].is_done === prevDone;
+        } catch { /* Keep the undo in the same durable queue as completion. */ }
       }
+      if (!confirmed && !queueMutation('tasks', 'update', payload, task.id, previous).persisted) {
+        Object.assign(t, previous); renderAll(); return;
+      }
+      saveLocal();
+      toast(confirmed ? (currentLang === 'en' ? '↩ Undone' : '↩ ยกเลิกแล้ว')
+        : (currentLang === 'en' ? 'Undo saved locally — waiting to sync' : 'ยกเลิกในเครื่องแล้ว — รอซิงค์'));
     }
-    toast(currentLang === 'en' ? '↩ Undone' : '↩ ยกเลิกแล้ว');
   }
 
   undoStack = null;

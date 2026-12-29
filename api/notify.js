@@ -48,8 +48,8 @@ function buildKidNotifySection({ kidLabel, tasks, today, isMorning }) {
   const dueSoonHw = kt.filter(t => {
     if (t.type !== 'homework' || !t.due_date) return false;
     const diff = taskDayDiff(t, today);
-    if (diff === null) return false;
-    return isMorning ? diff === 0 : diff <= 1;
+    if (diff === null || !(isMorning ? diff === 0 : diff <= 1)) return false;
+    return !urgent.some(u => u === t || (u.id && t.id && u.id === t.id));
   });
   const pendingWindow = kt.filter(t => isPendingWithinTwoWeeks(t, today));
   // งานค้าง list: homework in 2-week window that is not already in ด่วน (avoid dup noise)
