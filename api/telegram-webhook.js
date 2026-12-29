@@ -97,7 +97,7 @@ export default async function handler(req, res) {
 
     // Bangkok date context for relative due-dates.
     // If the user replied with just a kid name, attach it to the pending item above.
-    if (/^(r|ryuji|m|miki)$/i.test(text)) {
+    if (!forcedKid && /^(r|ryuji|m|miki)$/i.test(text)) {
       const kidFromName = /^(r|ryuji)$/i.test(text) ? 'ryuji' : 'miki';
       const pend = await popPending(SUPABASE_URL, SUPABASE_KEY, idStr);
       if (!pend) {

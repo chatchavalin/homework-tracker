@@ -11,12 +11,17 @@ function getBangkokCalendar(now = new Date()) {
   };
 }
 
-function taskDayDiff(task, today) {
-  if (!task || !task.due_date) return null;
-  const d = new Date(String(task.due_date) + 'T00:00:00');
+function dueDateDayDiff(dueDate, today) {
+  if (!dueDate) return null;
+  const d = new Date(String(dueDate) + 'T00:00:00');
   if (Number.isNaN(d.getTime())) return null;
   const diff = Math.round((d - today) / 86400000);
   return Object.is(diff, -0) ? 0 : diff;
+}
+
+function taskDayDiff(task, today) {
+  if (!task) return null;
+  return dueDateDayDiff(task.due_date, today);
 }
 
 // งานด่วน: high priority, overdue, due today, or (evening) due tomorrow
@@ -41,22 +46,34 @@ function isPendingWithinTwoWeeks(task, today) {
 }
 
 function buildKidNotifySection({ kidLabel, tasks, today, isMorning }) {
-  const kt = Array.isArray(tasks) ? tasks.filter(t => !t.is_done) : [];
-  if (!kt.length) return `\n\n${kidLabel}: ✅ ไม่มีงานค้าง`;
+  const live = Array.isArray(tasks) ? tasks.filter(t => t && !t.is_done) : [];
+  if (!live.length) return `\n\n${kidLabel}: ✅ ไม่มีงานค้าง`;
 
-  const urgent = kt.filter(t => isUrgentNotifyTask(t, today, isMorning));
-  const dueSoonHw = kt.filter(t => {
-    if (t.type !== 'homework' || !t.due_date) return false;
-    const diff = taskDayDiff(t, today);
-    if (diff === null || !(isMorning ? diff === 0 : diff <= 1)) return false;
-    return !urgent.some(u => u === t || (u.id && t.id && u.id === t.id));
-  });
-  const pendingWindow = kt.filter(t => isPendingWithinTwoWeeks(t, today));
-  // งานค้าง list: homework in 2-week window that is not already in ด่วน (avoid dup noise)
-  const pendingHw = pendingWindow
-    .filter(t => t.type === 'homework')
-    .filter(t => !urgent.some(u => u === t || (u.id && t.id && u.id === t.id)));
-  const todos = kt.filter(t => t.type === 'todo').slice(0, 5);
+  const urgent = [];
+  const dueSoonHw = [];
+  const pendingWindow = [];
+  const pendingHw = [];
+  const todos = [];
+
+  // Single pass: parse each task's due_date once and classify it.
+  for (const t of live) {
+    const diff = dueDateDayDiff(t.due_date, today);
+    const isHomework = t.type === 'homework';
+    const isTodo = t.type === 'todo';
+    const isUrgent = t.priority === 'high'
+      || (diff !== null && (diff <= 0 || (!isMorning && diff === 1)));
+    const isDueSoon = isHomework && diff !== null && diff === (isMorning ? 0 : 1);
+    const inWindow = (isHomework || isTodo) && diff !== null && diff <= 14;
+
+    if (isDueSoon) dueSoonHw.push({ t, diff });
+    else if (isUrgent) urgent.push({ t, diff });
+    if (inWindow) {
+      pendingWindow.push(t);
+      // งานค้าง list: homework in 2-week window not already shown in ด่วน/ต้องส่ง
+      if (isHomework && !isUrgent && !isDueSoon) pendingHw.push({ t, diff });
+    }
+    if (isTodo) todos.push({ t, diff });
+  }
 
   const countLabel = pendingWindow.length;
   let s = `\n\n*${kidLabel}* — ค้าง ${countLabel} ชิ้น (ใน 2 สัปดาห์)`;
@@ -64,18 +81,17 @@ function buildKidNotifySection({ kidLabel, tasks, today, isMorning }) {
   // Always show งานด่วน when present (not else-if)
   if (urgent.length) {
     s += `\n⚡ งานด่วน:`;
-    urgent.slice(0, 6).forEach(t => { s += `\n  • ${t.parsed_title || t.original_text}`; });
+    urgent.slice(0, 6).forEach(({ t }) => { s += `\n  • ${t.parsed_title || t.original_text}`; });
   }
 
   if (dueSoonHw.length) {
     s += isMorning ? `\n🔴 ต้องส่งวันนี้:` : `\n🔴 ต้องส่งพรุ่งนี้:`;
-    dueSoonHw.slice(0, 5).forEach(t => { s += `\n  • ${t.parsed_title || t.original_text}`; });
+    dueSoonHw.slice(0, 5).forEach(({ t }) => { s += `\n  • ${t.parsed_title || t.original_text}`; });
   }
 
   if (pendingHw.length) {
     s += `\n📌 งานค้าง (≤14 วัน):`;
-    pendingHw.slice(0, 8).forEach(t => {
-      const diff = taskDayDiff(t, today);
+    pendingHw.slice(0, 8).forEach(({ t, diff }) => {
       const when = diff === null ? '' : diff < 0 ? ` (เกิน ${Math.abs(diff)} วัน)` : diff === 0 ? ' (วันนี้)' : ` (อีก ${diff} วัน)`;
       s += `\n  • ${t.parsed_title || t.original_text}${when}`;
     });
@@ -83,7 +99,7 @@ function buildKidNotifySection({ kidLabel, tasks, today, isMorning }) {
 
   if (todos.length) {
     s += `\n📋 ต้องทำ:`;
-    todos.forEach(t => { s += `\n  • ${t.parsed_title || t.original_text}`; });
+    todos.slice(0, 5).forEach(({ t }) => { s += `\n  • ${t.parsed_title || t.original_text}`; });
   }
 
   if (!urgent.length && !dueSoonHw.length && !pendingHw.length && !todos.length) {

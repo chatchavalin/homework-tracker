@@ -2200,14 +2200,18 @@ function saveLocal() {
   const previousTasks = safeReadArray('ht_tasks_all', safeReadArray('ht_tasks'));
   const allTasks = mergeKidScopedRecords(previousTasks, STATE.tasks, currentKid);
   STATE.allTasks = allTasks;
-  safeWrite('ht_tasks_all', allTasks);
-  safeWrite('ht_tasks', allTasks);
+  if (safeWrite('ht_tasks_all', allTasks)) dropLegacyCopy('ht_tasks');
   const previousExams = safeReadArray('ht_exams_all', safeReadArray('ht_exams'));
   const allExams = mergeKidScopedRecords(previousExams, STATE.exams, currentKid);
-  safeWrite('ht_exams_all', allExams);
-  safeWrite('ht_exams', allExams);
+  if (safeWrite('ht_exams_all', allExams)) dropLegacyCopy('ht_exams');
   safeWrite('ht_topics', STATE.topics || []);
   updateSyncStatusUI();
+}
+
+// Older builds wrote the same array twice (ht_tasks and ht_tasks_all). Writing both
+// doubled every save and halved the usable quota; the *_all key is authoritative now.
+function dropLegacyCopy(key) {
+  try { if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch {}
 }
 
 function exportLocalData() {
@@ -2230,10 +2234,8 @@ function importLocalData(input) {
         incoming.forEach(item => { if (item?.id) map.set(item.id, item); });
         return [...map.values()];
       };
-      safeWrite('ht_tasks_all', mergeById('ht_tasks_all', data.tasks));
-      safeWrite('ht_tasks', safeReadArray('ht_tasks_all'));
-      safeWrite('ht_exams_all', mergeById('ht_exams_all', data.exams || []));
-      safeWrite('ht_exams', safeReadArray('ht_exams_all'));
+      if (safeWrite('ht_tasks_all', mergeById('ht_tasks_all', data.tasks))) dropLegacyCopy('ht_tasks');
+      if (safeWrite('ht_exams_all', mergeById('ht_exams_all', data.exams || []))) dropLegacyCopy('ht_exams');
       safeWrite('ht_topics', mergeById('ht_topics', data.topics || []));
       safeWrite('ht_notes', mergeById('ht_notes', data.notes));
       loadFromLocal(); renderAll();
@@ -3985,9 +3987,9 @@ async function clearAllData() {
   if (!confirm(t().confirmClear)) return;
   STATE = { tasks:[], allTasks:[], exams:[], topics:[], notes:[] };
   safeWrite('ht_tasks_all', []);
-  safeWrite('ht_tasks', []);
   safeWrite('ht_exams_all', []);
-  safeWrite('ht_exams', []);
+  dropLegacyCopy('ht_tasks');
+  dropLegacyCopy('ht_exams');
   safeWrite('ht_topics', []);
   safeWrite('ht_notes', []);
   safeWrite('ht_pending_mutations', []);

@@ -148,17 +148,24 @@ export default async function handler(req, res) {
       }
       inserted = toInsert.length;
     }
-    for (const { id, patch } of toUpdate) {
-      const upRes = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${encodeURIComponent(id)}&source=eq.classroom&kid_id=eq.${KID_ID}&select=id`, {
-        method: 'PATCH',
-        headers: { ...authHeaders(SUPABASE_KEY), 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-        body: JSON.stringify(patch)
-      });
-      try {
-        const rows = upRes.ok ? await upRes.json() : null;
-        if (Array.isArray(rows) && rows.length === 1 && rows[0]?.id === id) updated++;
+    const PATCH_CONCURRENCY = 4;
+    for (let start = 0; start < toUpdate.length; start += PATCH_CONCURRENCY) {
+      const batch = toUpdate.slice(start, start + PATCH_CONCURRENCY);
+      const results = await Promise.all(batch.map(async ({ id, patch }) => {
+        const upRes = await fetch(`${SUPABASE_URL}/rest/v1/tasks?id=eq.${encodeURIComponent(id)}&source=eq.classroom&kid_id=eq.${KID_ID}&select=id`, {
+          method: 'PATCH',
+          headers: { ...authHeaders(SUPABASE_KEY), 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+          body: JSON.stringify(patch)
+        });
+        try {
+          const rows = upRes.ok ? await upRes.json() : null;
+          return Array.isArray(rows) && rows.length === 1 && rows[0]?.id === id;
+        } catch { return false; }
+      }));
+      for (const ok of results) {
+        if (ok) updated++;
         else failed++;
-      } catch { failed++; }
+      }
     }
 
     return res.status(failed ? 207 : 200).json({
