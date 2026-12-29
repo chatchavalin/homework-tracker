@@ -1877,7 +1877,7 @@ async function init() {
   scheduleLineCheck();
   document.getElementById('loading-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
-  autoResetRecurringTasks();
+  // loadAll handles weekly rollover once; never reset cached completions on startup.
   renderAll();
   applyLang();
   updateParentStatus();
@@ -2174,6 +2174,10 @@ function filterByKid(tasks) {
 }
 
 function processRecurringTasks() {
+  const bangkok = new Date(new Date().getTime() + 7 * 3600000);
+  bangkok.setUTCHours(0,0,0,0);
+  bangkok.setUTCDate(bangkok.getUTCDate() - (bangkok.getUTCDay()+6)%7);
+  const weekStart = bangkok.toISOString().slice(0,10);
   const d0 = new Date(); d0.setHours(0,0,0,0);
   const pad = n => String(n).padStart(2,'0');
   const todayStr = d0.getFullYear()+'-'+pad(d0.getMonth()+1)+'-'+pad(d0.getDate());
@@ -2185,6 +2189,8 @@ function processRecurringTasks() {
     const wasRecurring = !!t.recurring_weekly;
     if (!wasRecurring && detectedDow !== null) t.recurring_weekly = true; // backfill flag from text
     if (!isRecurring(t)) return;
+    const prior = {due:t.due_date, done:t.is_done, stamp:t.done_at};
+    if (t.is_done && (!wasRecurring || !t.done_at || !(Date.parse(t.done_at) < bangkok.getTime()-7*3600000) || (t.due_date && t.due_date >= weekStart))) return;
     const dow = t.due_date ? new Date(t.due_date + 'T00:00:00').getDay() : detectedDow;
     if (dow === null || dow === undefined) return;
     let needsSave = (!wasRecurring && t.recurring_weekly);
@@ -2197,20 +2203,24 @@ function processRecurringTasks() {
       t.done_at = null;
       needsSave = true;
     }
-    if (needsSave) changed.push(t);
+    if (needsSave) changed.push({t,prior});
   });
   if (changed.length) {
     if (USE_LOCAL) { saveLocal(); }
     else {
-      changed.forEach(t => {
-        const payload = { recurring_weekly: true, due_date: t.due_date, is_done: t.is_done, done_at: t.done_at||null };
-        sb.from('tasks').update(payload).eq('id', t.id)
-          .then(({error}) => {
-            if (error) {
-              queueMutation('tasks', 'update', payload, t.id);
-              console.warn('recurring rollover queued', t.id, error.message);
-            }
-          });
+      changed.forEach(({t,prior}) => {
+        const payload = { recurring_weekly: true, due_date: t.due_date };
+        if (prior.done && !t.is_done) Object.assign(payload,{is_done:false,done_at:null});
+        let query = sb.from('tasks').update(payload).eq('id', t.id).eq('is_done', prior.done);
+        if (prior.stamp) query = query.eq('done_at', prior.stamp);
+        if (prior.due) query = query.eq('due_date', prior.due);
+        // Never replay an automatic reset without its concurrency guards.
+        query.select('id').then(({error,data}) => {
+          if (error || !data?.length) {
+            if (t.is_done === payload.is_done && !t.done_at) Object.assign(t,{is_done:prior.done,done_at:prior.stamp,due_date:prior.due});
+            renderAll(); updateSyncStatusUI();
+          }
+        });
       });
     }
   }
@@ -2950,12 +2960,14 @@ async function toggleTaskConfirmed(id) {
     }
     saveLocal();
   } else {
-    const { error } = await sb.from('tasks').update(updatePayload).eq('id', id);
-    if (error) {
+    let result;
+    try { result = await sb.from('tasks').update(updatePayload).eq('id', id).select('id,is_done'); }
+    catch (error) { result = {error}; }
+    if (result.error || result.data?.length !== 1 || result.data[0].id !== id || result.data[0].is_done !== newVal) {
       if (!queueMutation('tasks', 'update', updatePayload, id, previous).persisted) {
         Object.assign(task, previous); undoStack = null; hideUndoToast(); renderAll(); return;
       }
-      toast('⚠️ บันทึกไว้แล้ว — จะซิงค์ใหม่เมื่อเชื่อมต่อได้');
+      toast('⚠️ บันทึกในเครื่องแล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยัน กรุณาลองซิงค์อีกครั้ง');
       return;
     }
   }
